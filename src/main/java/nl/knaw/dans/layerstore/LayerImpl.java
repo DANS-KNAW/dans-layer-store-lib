@@ -41,7 +41,7 @@ class LayerImpl implements Layer {
     @NonNull
     private final Archive archive;
 
-    // Checks storage on every call; the Archive's own flag may be stale when other instances for the same layer archive it
+    // Checks storage, at least until the archive is found to exist; the Archive's own flag may be stale when other instances for the same layer archive it
     private final BooleanSupplier archiveExists;
 
     LayerImpl(long id, @NonNull StagingDir stagingDir, @NonNull Archive archive, @NonNull BooleanSupplier archiveExists) {
@@ -130,6 +130,10 @@ class LayerImpl implements Layer {
             stagingDir.open();
         }
         else if (currentState == LayerState.ARCHIVED) {
+            if (stagingDir.isPartial()) {
+                log.warn("Removing leftover staging directory {} of an interrupted reopen of layer {}", stagingDir.getPath(), id);
+                stagingDir.delete();
+            }
             stagingDir.partial();
             try {
                 archive.unarchiveTo(stagingDir.getPath());
@@ -148,6 +152,21 @@ class LayerImpl implements Layer {
         else {
             throw new IllegalStateException(String.format("Layer %d is in state %s, but must be in state CLOSED or ARCHIVED for this operation", id, currentState));
         }
+    }
+
+    /*
+     * Not synchronized, as it does not change the state of the layer and the archive may need to run a slow remote command, during which there is no reason to hold the lock.
+     */
+    @Override
+    public void requestRecall() {
+        if (getState() == LayerState.ARCHIVED) {
+            archive.requestRecall();
+        }
+    }
+
+    @Override
+    public boolean isRecalled() {
+        return getState() != LayerState.ARCHIVED || archive.isRecalled();
     }
 
     @Override

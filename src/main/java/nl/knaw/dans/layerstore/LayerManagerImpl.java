@@ -26,6 +26,8 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -160,8 +162,8 @@ class LayerManagerImpl implements LayerManager {
             var allIds = new HashSet<>(pathStream
                 // Exclude deleting layers
                 .filter(p -> !p.getFileName().toString().endsWith(StagingDir.DELETING_SUFFIX))
-                .map(StagingDir::new)
-                .map(StagingDir::getId)
+                // Only looks at the names, as another thread may rename the directories in the meantime
+                .map(StagingDir::getLayerId)
                 .toList());
             allIds.addAll(archiveProvider.listLayerIds());
             return allIds.stream().sorted().toList();
@@ -175,14 +177,34 @@ class LayerManagerImpl implements LayerManager {
         }
         else {
             var stagingDir = new StagingDir(stagingRoot, id);
-            boolean archiveFileExists = archiveProvider.exists(id);
-            if (stagingDir.isStaged() || archiveFileExists) {
-                return new LayerImpl(id, stagingDir, archiveProvider.createArchive(id), () -> archiveProvider.exists(id));
+            var archiveExists = rememberOnceTrue(() -> archiveProvider.exists(id));
+            if (stagingDir.isStaged() || archiveExists.getAsBoolean() || isStagedAfterRefresh(stagingDir)) {
+                return new LayerImpl(id, stagingDir, archiveProvider.createArchive(id), archiveExists);
             }
             else {
                 throw new IllegalArgumentException("No layer found with id " + id);
             }
         }
+    }
+
+    // The staging directory may have been renamed since it was looked up
+    private static boolean isStagedAfterRefresh(StagingDir stagingDir) {
+        stagingDir.refresh();
+        return stagingDir.isStaged();
+    }
+
+    /*
+     * Checking for the existence of an archive may require a remote command. Archives are never deleted, so once an archive is known to exist, there is no need to check again during the
+     * lifetime of the layer object.
+     */
+    private static BooleanSupplier rememberOnceTrue(BooleanSupplier check) {
+        var knownToExist = new AtomicBoolean();
+        return () -> {
+            if (!knownToExist.get() && check.getAsBoolean()) {
+                knownToExist.set(true);
+            }
+            return knownToExist.get();
+        };
     }
 
     // Leftovers of a deletion interrupted by a crash; the layer was archived before deletion started

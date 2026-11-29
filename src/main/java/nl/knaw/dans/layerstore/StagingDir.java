@@ -22,6 +22,7 @@ import org.apache.commons.io.FileUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -37,29 +38,24 @@ class StagingDir {
      */
     private static final Pattern validLayerNamePattern = Pattern.compile("^\\d{13,}(\\.(closed|partial))?$");
 
+    /**
+     * Number of times to look for the staging directories of a layer before concluding that there really is more than one.
+     */
+    private static final int MAX_SCANS = 5;
+
     @Getter
     private volatile Path path;
 
     /**
-     * Creates a new StagingDir for the given layer id.
+     * Creates a new StagingDir for the given layer id. The staging directory may be renamed by another instance for the same layer in the meantime.
      *
      * @param stagingRoot the root directory for staging layers.
      * @param id          the layer id.
+     * @throws IllegalArgumentException if the id is invalid or if the layer has multiple staging directories
      */
     public StagingDir(@NonNull Path stagingRoot, @NonNull Long id) {
         validateName(id.toString());
-        var closedPath = stagingRoot.resolve(id + ".closed");
-        var partialPath = stagingRoot.resolve(id + ".partial");
-        if (Files.exists(closedPath)) {
-            path = closedPath;
-        }
-        else if (Files.exists(partialPath)) {
-            path = partialPath;
-        }
-        else {
-            path = stagingRoot.resolve(Long.toString(id));
-        }
-        validateState(path);
+        path = findPath(stagingRoot, id);
     }
 
     public StagingDir(@NonNull Path path) {
@@ -71,7 +67,42 @@ class StagingDir {
         }
     }
 
+    /**
+     * Returns the id of the layer to which the staging directory with the given path belongs, without accessing storage.
+     *
+     * @param path the path of a staging directory
+     * @return the layer id
+     * @throws IllegalArgumentException if the name of the directory is not a valid layer name
+     */
+    static long getLayerId(@NonNull Path path) {
+        var name = path.getFileName().toString();
+        validateName(name);
+        return Long.parseLong(name.split("\\.", 2)[0]);
+    }
+
     // Static helpers (used by constructors)
+
+    /*
+     * The existence checks are not atomic, so a rename between them may make it look as if there are two staging directories, or none. Therefore, the result of a scan is only believed at once
+     * if it finds exactly one directory.
+     */
+    private static Path findPath(Path stagingRoot, long id) {
+        var openPath = stagingRoot.resolve(Long.toString(id));
+        var candidates = List.of(openPath, stagingRoot.resolve(id + ".closed"), stagingRoot.resolve(id + ".partial"));
+        for (int scan = 1; ; scan++) {
+            var existing = candidates.stream().filter(Files::exists).toList();
+            if (existing.size() == 1) {
+                return existing.get(0);
+            }
+            if (existing.isEmpty() && scan >= 2) {
+                return openPath;
+            }
+            if (existing.size() > 1 && scan >= MAX_SCANS) {
+                throw new IllegalArgumentException("Layer " + id + " has multiple staging directories");
+            }
+        }
+    }
+
     private static void validateState(Path path) {
         String fileName = path.getFileName().toString();
         long id;
