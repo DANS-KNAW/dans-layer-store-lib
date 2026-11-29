@@ -22,7 +22,8 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * This interface represents a layer in the {@link LayeredItemStore}. See <a href="../../../../../#layer-status">this page</a> for more information about layer status.
+ * This interface represents a layer in the {@link LayeredItemStore}. See <a href="../../../../../#layer-status">this page</a> for more information
+ * about layer status.
  */
 interface Layer {
     /**
@@ -47,11 +48,12 @@ interface Layer {
     void close();
 
     /**
-     * Changes the state of the layer to open. It also stages the archive file in the staging directory. This operation is only allowed when the layer is in the CLOSED or ARCHIVED state.
-     * While an archived layer is being unarchived, its staging directory has the suffix '.partial' and the layer remains in the ARCHIVED state, so that reads are still served from the archive.
-     * A '.partial' staging directory found at the start of the operation is considered a leftover of an interrupted reopen and is removed first. The caller must therefore ensure that the same
-     * layer is not reopened concurrently. The caller must also ensure that a CLOSED layer is not reopened while it is being archived, as its staging directory would be renamed while it is being
-     * read.
+     * Changes the state of the layer to open. It also stages the archive file in the staging directory. This operation is only allowed when the layer
+     * is in the CLOSED or ARCHIVED state. While an archived layer is being unarchived, its staging directory has the suffix '.partial' and the layer
+     * remains in the ARCHIVED state, so that reads are still served from the archive. A '.partial' staging directory found at the start of the
+     * operation is considered a leftover of an interrupted reopen and is removed first. The caller must therefore ensure that the same layer is not
+     * reopened concurrently. The caller must also ensure that a CLOSED layer is not reopened while it is being archived, as its staging directory
+     * would be renamed while it is being read.
      *
      * @throws IllegalStateException if the layer is not in the CLOSED or ARCHIVED state
      * @throws IOException           if the layer cannot be reopened
@@ -59,14 +61,14 @@ interface Layer {
     void reopen() throws IOException;
 
     /**
-     * Requests that the archive of the layer be made available for unarchiving, for example by having it recalled from tape. Does nothing if the layer is not in the ARCHIVED state. See
-     * {@link Archive#requestRecall()}.
+     * Requests that the archive of the layer be made available for unarchiving, for example by having it recalled from tape. Does nothing if the
+     * layer is not in the ARCHIVED state. See {@link Archive#requestRecall()}.
      */
     void requestRecall();
 
     /**
-     * Returns whether the layer can be reopened without first having to wait for its archive to be recalled. Returns {@code true} if the layer is not in the ARCHIVED state. See
-     * {@link Archive#isRecalled()}.
+     * Returns whether the layer can be reopened without first having to wait for its archive to be recalled. Returns {@code true} if the layer is not
+     * in the ARCHIVED state. See {@link Archive#isRecalled()}.
      *
      * @return whether the layer can be reopened without delay
      */
@@ -107,7 +109,8 @@ interface Layer {
     boolean fileExists(String path) throws IOException;
 
     /**
-     * Reads the file at the given path. Note, that this may take a long time if the layer is archived, especially when the archive is stored on tape.
+     * Reads the file at the given path. Note, that this may take a long time if the layer is archived, especially when the archive is stored on
+     * tape.
      *
      * @param path the path of the file relative to the storage root
      * @return an input stream for reading the file; the caller is responsible for closing the stream
@@ -116,7 +119,8 @@ interface Layer {
     InputStream readFile(String path) throws IOException;
 
     /**
-     * Writes the content of the given input stream to the file at the given path. Not allowed when the layer is closed. If the file already exists, it is overwritten.
+     * Writes the content of the given input stream to the file at the given path. Not allowed when the layer is closed. If the file already exists,
+     * it is overwritten.
      *
      * @param filePath the path of the file relative to the storage root
      * @param content  the content of the file
