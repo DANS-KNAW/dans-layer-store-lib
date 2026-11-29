@@ -25,8 +25,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * A {@link ZipArchiveProvider} for tests, of which the recall behavior can be controlled and the unarchiving can be held up. The state is shared by all archives created by the provider, as the
- * layer manager creates a new archive object every time a layer is looked up.
+ * A {@link ZipArchiveProvider} for tests, of which the recall behavior can be controlled and the unarchiving can be held up. The state is shared by
+ * all archives created by the provider, as the layer manager creates a new archive object every time a layer is looked up.
  */
 class ControllableZipArchiveProvider implements ArchiveProvider {
     private final ZipArchiveProvider delegate;

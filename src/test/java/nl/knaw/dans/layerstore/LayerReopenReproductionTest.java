@@ -29,7 +29,8 @@ public class LayerReopenReproductionTest extends AbstractTestWithTestDir {
     @Test
     public void should_allow_reopening_from_CLOSED_state() throws Exception {
         createStagingRoot();
-        var layer = new LayerImpl(1234567890123L, new StagingDir(stagingRoot, 1234567890123L), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1234567890123L, new StagingDir(stagingRoot, 1234567890123L), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
         createEmptyStagingFiles("file1");
         layer.close();
         assertThat(layer.getState()).isEqualTo(LayerState.CLOSED);
@@ -47,6 +48,7 @@ public class LayerReopenReproductionTest extends AbstractTestWithTestDir {
         createArchiveRoot();
         // Create a faulty archive that throws an exception during unarchiving
         Archive faultyArchive = new Archive() {
+
             @Override
             public java.io.InputStream readFile(String filePath) throws IOException {
                 return null;
@@ -57,7 +59,8 @@ public class LayerReopenReproductionTest extends AbstractTestWithTestDir {
                 try {
                     Files.createDirectories(stagingDir);
                     Files.createFile(stagingDir.resolve("partial_file"));
-                } catch (IOException e) {
+                }
+                catch (IOException e) {
                     // ignore
                 }
                 throw new RuntimeException("Unarchiving failed");

@@ -27,7 +27,8 @@ public class LayerDeleteDirectoryTest extends AbstractTestWithTestDir {
     public void should_delete_directory_in_staging_dir_when_layer_is_open() throws Exception {
         // Given
         createStagingDir();
-        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
         createEmptyStagingFiles("path/to/file1", "path/to/file2");
         createEmptyStagingFiles("path/too/file1", "path/too/file2");
 
@@ -49,7 +50,8 @@ public class LayerDeleteDirectoryTest extends AbstractTestWithTestDir {
     public void should_throw_IllegalStateException_when_layer_is_closed() throws Exception {
         // Given
         createStagingDir();
-        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
         createEmptyStagingFiles("path/to/file1", "path/to/file2");
         createEmptyStagingFiles("path/too/file1", "path/too/file2");
         layer.close();
@@ -64,7 +66,8 @@ public class LayerDeleteDirectoryTest extends AbstractTestWithTestDir {
     public void should_throw_IllegalArgumentException_when_path_is_null() throws Exception {
         // Given
         createStagingDir();
-        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
 
         // When / Then
         assertThatThrownBy(() -> layer.deleteDirectory(null))

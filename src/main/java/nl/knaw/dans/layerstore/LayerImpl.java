@@ -78,7 +78,8 @@ class LayerImpl implements Layer {
     private void checkState(LayerState expectedState) {
         LayerState currentState = getState();
         if (currentState != expectedState) {
-            throw new IllegalStateException(String.format("Layer %d is in state %s, but must be in state %s for this operation", id, currentState, expectedState));
+            throw new IllegalStateException(
+                String.format("Layer %d is in state %s, but must be in state %s for this operation", id, currentState, expectedState));
         }
     }
 
@@ -150,7 +151,8 @@ class LayerImpl implements Layer {
             }
         }
         else {
-            throw new IllegalStateException(String.format("Layer %d is in state %s, but must be in state CLOSED or ARCHIVED for this operation", id, currentState));
+            throw new IllegalStateException(
+                String.format("Layer %d is in state %s, but must be in state CLOSED or ARCHIVED for this operation", id, currentState));
         }
     }
 

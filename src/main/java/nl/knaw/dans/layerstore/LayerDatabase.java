@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Provides access to the database that contains an {@link ItemRecord} for every file and directory (i.e., {@link Item}) stored in the layered storage. Contains methods to add, delete and find
- * information about these files and directories.
+ * Provides access to the database that contains an {@link ItemRecord} for every file and directory (i.e., {@link Item}) stored in the layered
+ * storage. Contains methods to add, delete and find information about these files and directories.
  */
 public interface LayerDatabase {
 
@@ -47,7 +47,8 @@ public interface LayerDatabase {
     Stream<ItemRecord> getAllRecords();
 
     /**
-     * Lists the items in <code>directoryPath</code>. It takes into account the complete stack of layers. If the directory does not exist in any of the layers, an IllegalArgumentException is thrown.
+     * Lists the items in <code>directoryPath</code>. It takes into account the complete stack of layers. If the directory does not exist in any of
+     * the layers, an IllegalArgumentException is thrown.
      *
      * @param directoryPath the directory path relative to the storage root
      * @return the items in the directory

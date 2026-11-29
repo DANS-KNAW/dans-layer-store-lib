@@ -34,7 +34,8 @@ public class LayerArchiveTest extends AbstractCapturingTest {
     public void throws_IllegalStateException_when_layer_is_not_closed() throws Exception {
         // Given
         createStagingDir();
-        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
 
         // When / Then
         assertThatThrownBy(() -> layer.archive(false))
@@ -47,7 +48,8 @@ public class LayerArchiveTest extends AbstractCapturingTest {
         // Given
         createArchiveRoot();
         createStagingDir();
-        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
         layer.close();
         layer.archive(false);
 
@@ -125,7 +127,8 @@ public class LayerArchiveTest extends AbstractCapturingTest {
         // Given
         createArchiveRoot();
         createStagingDir();
-        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")), () -> Files.exists(archiveRoot.resolve("test.zip")));
+        var layer = new LayerImpl(1, new StagingDir(stagingDir), new ZipArchive(archiveRoot.resolve("test.zip")),
+            () -> Files.exists(archiveRoot.resolve("test.zip")));
         createEmptyStagingFiles("path/to/file1");
         layer.close();
 

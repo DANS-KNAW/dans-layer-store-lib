@@ -98,7 +98,8 @@ public class ZipArchiveUnarchiveToTest extends AbstractTestWithTestDir {
         var unarchived = testDir.resolve("unarchived");
         assertThatThrownBy(() -> archive.unarchiveTo(unarchived))
             .hasCauseInstanceOf(IOException.class)
-            .hasRootCauseMessage("Detected Zip Slip: ../target/test/ZipArchiveUnarchiveToTest/violating/path/ in target/test/ZipArchiveUnarchiveToTest/test.tar");
+            .hasRootCauseMessage(
+                "Detected Zip Slip: ../target/test/ZipArchiveUnarchiveToTest/violating/path/ in target/test/ZipArchiveUnarchiveToTest/test.tar");
     }
 
     @Test

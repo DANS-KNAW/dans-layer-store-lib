@@ -47,7 +47,6 @@ public class ZipArchiveListAllItemsTest extends AbstractTestWithTestDir {
         assertThat(actualPaths).containsExactly("");
     }
 
-
     @Test
     public void iterates_all_items_in_zip_archive() throws Exception {
         // Given

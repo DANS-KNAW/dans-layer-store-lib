@@ -83,6 +83,7 @@ class LayerManagerArchiveTest extends AbstractTestWithTestDir {
         createArchiveRoot();
         var received = new java.util.ArrayList<Boolean>();
         var archiver = new LayerArchiver() {
+
             @Override
             public void archive(long layerId, boolean overwrite) {
                 received.add(overwrite);

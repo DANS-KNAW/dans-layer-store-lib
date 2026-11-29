@@ -34,8 +34,9 @@ import java.util.regex.Pattern;
 /**
  * A runner for the dmftar command line tool, which creates and reads DMF TAR archives on a remote host via SSH.
  * <p>
- * Security: all parameters provided to the constructor are validated to prevent command injection attacks. The {@link #tarDirectory(Path, String)} method checks that the directory to be archived does
- * not contain any subdirectories prefixed with 'dmftar-cache.', as these may conflict with temporary cache directories created by dmftar itself.
+ * Security: all parameters provided to the constructor are validated to prevent command injection attacks. The {@link #tarDirectory(Path, String)}
+ * method checks that the directory to be archived does not contain any subdirectories prefixed with 'dmftar-cache.', as these may conflict with
+ * temporary cache directories created by dmftar itself.
  */
 @Slf4j
 public class DmfTarRunner extends AbstractRunner {
@@ -67,9 +68,9 @@ public class DmfTarRunner extends AbstractRunner {
     }
 
     /**
-     * Create a DMF TAR archive from the contents of the given directory. The directory itself is not included in the archive. The directory must not contain any subdirectories prefixed with
-     * 'dmftar-cache.', as these may conflict with temporary cache directories created by dmftar itself. The resulting DMT TAR archive will be created in the remote base directory with the given
-     * name.
+     * Create a DMF TAR archive from the contents of the given directory. The directory itself is not included in the archive. The directory must not
+     * contain any subdirectories prefixed with 'dmftar-cache.', as these may conflict with temporary cache directories created by dmftar itself. The
+     * resulting DMT TAR archive will be created in the remote base directory with the given name.
      *
      * @param directory   the directory to archive
      * @param archiveName the name of the archive to create on the remote host
@@ -96,7 +97,8 @@ public class DmfTarRunner extends AbstractRunner {
     private void checkForDmftarCacheDirectories(Path directory) {
         var cacheDirs = directory.toFile().listFiles((file) -> file.isDirectory() && file.getName().startsWith("dmftar-cache."));
         if (cacheDirs != null && cacheDirs.length > 0) {
-            throw new IllegalArgumentException("Directory to be archived contains directories prefixed with 'dmftar-cache.': " + cacheDirs[0].getAbsolutePath());
+            throw new IllegalArgumentException(
+                "Directory to be archived contains directories prefixed with 'dmftar-cache.': " + cacheDirs[0].getAbsolutePath());
         }
     }
 

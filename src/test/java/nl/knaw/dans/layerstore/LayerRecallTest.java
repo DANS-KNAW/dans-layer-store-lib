@@ -26,7 +26,8 @@ public class LayerRecallTest extends AbstractTestWithTestDir {
     public void should_forward_recall_to_archive_when_archived() throws Exception {
         createArchiveRoot();
         var archiveProvider = new ControllableZipArchiveProvider(archiveRoot);
-        var layer = new LayerImpl(LAYER_ID, new StagingDir(stagingDir), archiveProvider.createArchive(LAYER_ID), () -> archiveProvider.exists(LAYER_ID));
+        var layer = new LayerImpl(LAYER_ID, new StagingDir(stagingDir), archiveProvider.createArchive(LAYER_ID),
+            () -> archiveProvider.exists(LAYER_ID));
         createEmptyStagingFiles("file1");
         layer.close();
         layer.archive(false);
@@ -44,7 +45,8 @@ public class LayerRecallTest extends AbstractTestWithTestDir {
     public void should_ignore_recall_when_not_archived() throws Exception {
         createArchiveRoot();
         var archiveProvider = new ControllableZipArchiveProvider(archiveRoot);
-        var layer = new LayerImpl(LAYER_ID, new StagingDir(stagingDir), archiveProvider.createArchive(LAYER_ID), () -> archiveProvider.exists(LAYER_ID));
+        var layer = new LayerImpl(LAYER_ID, new StagingDir(stagingDir), archiveProvider.createArchive(LAYER_ID),
+            () -> archiveProvider.exists(LAYER_ID));
         createStagingDir();
         layer.close();
         archiveProvider.recalled = false;

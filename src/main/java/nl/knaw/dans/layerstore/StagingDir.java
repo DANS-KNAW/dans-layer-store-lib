@@ -26,15 +26,16 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * A very light-weight wrapper around a Path that represents a layer staging directory. It takes care of opening and closing the directory and getting the layer id from the directory name.
+ * A very light-weight wrapper around a Path that represents a layer staging directory. It takes care of opening and closing the directory and getting
+ * the layer id from the directory name.
  *
  */
 class StagingDir {
     static final String DELETING_SUFFIX = ".deleting";
 
     /**
-     * Pattern for valid layer names. Layer names are Unix timestamps with the optional suffix '.closed' or '.partial', for closed or partially archived layers. Current timestamps have 13 digits.
-     * After November 2286, timestamps will have 14 digits.
+     * Pattern for valid layer names. Layer names are Unix timestamps with the optional suffix '.closed' or '.partial', for closed or partially
+     * archived layers. Current timestamps have 13 digits. After November 2286, timestamps will have 14 digits.
      */
     private static final Pattern validLayerNamePattern = Pattern.compile("^\\d{13,}(\\.(closed|partial))?$");
 
@@ -211,8 +212,8 @@ class StagingDir {
     }
 
     /**
-     * Re-resolves the staging directory from storage, as another instance for the same layer may have closed, reopened or deleted it since this instance was created. If no staging directory
-     * exists, the path becomes the one of an open layer.
+     * Re-resolves the staging directory from storage, as another instance for the same layer may have closed, reopened or deleted it since this
+     * instance was created. If no staging directory exists, the path becomes the one of an open layer.
      */
     public void refresh() {
         var parent = path.toAbsolutePath().getParent();

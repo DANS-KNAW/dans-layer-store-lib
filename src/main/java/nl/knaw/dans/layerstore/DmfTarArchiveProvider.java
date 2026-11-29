@@ -62,7 +62,9 @@ public class DmfTarArchiveProvider implements ArchiveProvider {
             .toList();
 
         if (!illegalFiles.isEmpty()) {
-            throw new IllegalStateException(String.format("Archive root '%s' on '%s' contains illegal files: %s", sshRunner.getRemoteBaseDir(), sshRunner.getHost(), String.join(", ", illegalFiles)));
+            throw new IllegalStateException(
+                String.format("Archive root '%s' on '%s' contains illegal files: %s", sshRunner.getRemoteBaseDir(), sshRunner.getHost(),
+                    String.join(", ", illegalFiles)));
         }
     }
 

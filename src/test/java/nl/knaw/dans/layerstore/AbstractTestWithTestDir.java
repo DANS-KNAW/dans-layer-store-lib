@@ -60,7 +60,9 @@ public abstract class AbstractTestWithTestDir {
         return writeFile(stagingDir, path, content);
     }
 
-    /** Writes a UTF-8 file relative to the archive root and returns its path, creating parent directories as needed. */
+    /**
+     * Writes a UTF-8 file relative to the archive root and returns its path, creating parent directories as needed.
+     */
     protected Path writeArchiveFile(String path, String content) throws IOException {
         return writeFile(archiveRoot, path, content);
     }
@@ -81,22 +83,30 @@ public abstract class AbstractTestWithTestDir {
         createEmptyFiles(stagingDir, "staging", paths);
     }
 
-    /** Creates empty files relative to the archive root, including any needed parent directories. */
+    /**
+     * Creates empty files relative to the archive root, including any needed parent directories.
+     */
     protected void createEmptyArchiveFiles(String... paths) {
         createEmptyFiles(archiveRoot, "archive", paths);
     }
 
-    /** Creates the staging root if it does not exist. */
+    /**
+     * Creates the staging root if it does not exist.
+     */
     protected void createStagingRoot() throws IOException {
         Files.createDirectories(stagingRoot);
     }
 
-    /** Creates the staging directory and its parents if they do not exist. */
+    /**
+     * Creates the staging directory and its parents if they do not exist.
+     */
     protected void createStagingDir() throws IOException {
         Files.createDirectories(stagingDir);
     }
 
-    /** Creates the archive root if it does not exist. */
+    /**
+     * Creates the archive root if it does not exist.
+     */
     protected void createArchiveRoot() throws IOException {
         Files.createDirectories(archiveRoot);
     }

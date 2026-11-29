@@ -101,7 +101,8 @@ public class DmfTarRunnerLiveTest {
                 new Item("text", Item.Type.Directory),
                 new Item("text/loro.txt", Item.Type.File)
             );
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             log.error("Caught exception", e);
             throw e;
         }

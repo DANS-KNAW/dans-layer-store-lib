@@ -69,7 +69,8 @@ public class TarArchiveProvider implements ArchiveProvider {
                 .toList();
 
             if (!illegalFiles.isEmpty()) {
-                throw new IllegalStateException(String.format("Archive root '%s' contains illegal files: %s", archiveRoot, String.join(", ", illegalFiles)));
+                throw new IllegalStateException(
+                    String.format("Archive root '%s' contains illegal files: %s", archiveRoot, String.join(", ", illegalFiles)));
             }
         }
     }

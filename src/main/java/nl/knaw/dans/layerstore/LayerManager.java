@@ -53,7 +53,8 @@ interface LayerManager {
     Layer getLayer(long id);
 
     /**
-     * Request for the archiving of the given layer. The operation may be performed asynchronously, so the caller should check the layer's state to determine when the archiving is complete.
+     * Request for the archiving of the given layer. The operation may be performed asynchronously, so the caller should check the layer's state to
+     * determine when the archiving is complete.
      *
      * @param layerId   the id of the layer to archive
      * @param overwrite whether to overwrite an existing archive file
@@ -63,7 +64,8 @@ interface LayerManager {
     void archive(long layerId, boolean overwrite);
 
     /**
-     * Archives the given layer in the calling thread, bypassing any configured {@link LayerArchiver}, but still checking that the archive does not exist yet if overwrite is false.
+     * Archives the given layer in the calling thread, bypassing any configured {@link LayerArchiver}, but still checking that the archive does not
+     * exist yet if overwrite is false.
      *
      * @param layerId   the id of the layer to archive
      * @param overwrite whether to overwrite an existing archive file
