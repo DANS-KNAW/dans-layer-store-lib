@@ -45,8 +45,10 @@ Rationale:
 
 Consequences for implementers:
 
-* Do not cache the layer state. `LayerImpl.getState()` refreshes the `StagingDir` and asks the `ArchiveProvider` on every call (the `Archive` object's own
-  "archived" flag may be stale if another instance for the same layer archived it).
+* Do not cache the layer state. `LayerImpl.getState()` refreshes the `StagingDir` on every call and, if the layer is not staged, asks the `ArchiveProvider` (the
+  `Archive` object's own "archived" flag may be stale if another instance for the same layer archived it). The one exception is that a layer object returned by
+  `LayerManagerImpl.getLayer()` (other than the top layer) remembers that the archive exists, because archives are never deleted and checking may require a
+  remote command. That the archive does *not* exist is never remembered.
 * A layer is archived only when the archive exists **and** the staging directory is gone. Therefore the staging directory is deleted as the last step of
   archiving. While both exist, the layer is still considered `CLOSED`.
 * Operations check the required state first (`checkState`) and are `synchronized` where a state change could otherwise race with the check.
@@ -57,6 +59,8 @@ Consequences for implementers:
   written to by normal operations. `newTopLayer()` waits a few milliseconds to avoid ID collisions, then closes and archives the previous top layer.
 * The staging directory name encodes the staging state: `<id>` (open), `<id>.closed` (closed), `<id>.partial` (being unarchived for a `reopen`, not yet usable)
   and `<id>.deleting` (removal in progress; leftovers are removed on start-up because the layer was archived before deletion started).
+* Existence checks on the possible names of a staging directory are not atomic, so a concurrent rename can make it look as if there are two directories, or
+  none. `StagingDir(stagingRoot, id)` therefore looks again before believing that.
 * `StagingDir` validates that there is never more than one staging directory per layer ID, and the `LayerManagerImpl` constructor validates that the staging
   root contains nothing but correctly named layer directories (and, optionally, that the archive root contains only valid archives).
 * `reopen()` of an archived layer unarchives into a `.partial` directory first and renames it to `<id>` only when complete; on failure the partial directory is
@@ -65,6 +69,8 @@ Consequences for implementers:
   is removed before unarchiving starts.
 * `LayeredItemStore.reopenLayer(id)` refuses to reopen the top layer and refuses a second reopen of a layer that the same item store is already reopening.
   Callers in other processes must coordinate among themselves.
+* `LayeredItemStore.reopenLayer(id)` does not check whether the layer is being archived. A layer is CLOSED during archiving, and reopening it then renames the
+  staging directory while the archiver is reading it. Clients must prevent this, for example by allowing only one unfinished archive or reopen job per layer.
 * An `Archive` may need to be recalled before it can be unarchived, for example from tape. `Archive.requestRecall()` starts the recall without waiting for it
   and `Archive.isRecalled()` reports when it is done; the defaults (do nothing, always recalled) fit archives that are always available. This lets a client
   wait for a recall that takes hours without blocking a thread in `reopen()`.

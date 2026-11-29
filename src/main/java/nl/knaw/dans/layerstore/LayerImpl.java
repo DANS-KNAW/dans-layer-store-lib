@@ -41,7 +41,7 @@ class LayerImpl implements Layer {
     @NonNull
     private final Archive archive;
 
-    // Checks storage on every call; the Archive's own flag may be stale when other instances for the same layer archive it
+    // Checks storage, at least until the archive is found to exist; the Archive's own flag may be stale when other instances for the same layer archive it
     private final BooleanSupplier archiveExists;
 
     LayerImpl(long id, @NonNull StagingDir stagingDir, @NonNull Archive archive, @NonNull BooleanSupplier archiveExists) {
@@ -155,7 +155,7 @@ class LayerImpl implements Layer {
     }
 
     /*
-     * Not synchronized, as the archive may need to run a remote command; holding the lock during that would block reads from this layer.
+     * Not synchronized, as it does not change the state of the layer and the archive may need to run a slow remote command, during which there is no reason to hold the lock.
      */
     @Override
     public void requestRecall() {

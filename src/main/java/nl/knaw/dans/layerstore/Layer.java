@@ -50,7 +50,8 @@ interface Layer {
      * Changes the state of the layer to open. It also stages the archive file in the staging directory. This operation is only allowed when the layer is in the CLOSED or ARCHIVED state.
      * While an archived layer is being unarchived, its staging directory has the suffix '.partial' and the layer remains in the ARCHIVED state, so that reads are still served from the archive.
      * A '.partial' staging directory found at the start of the operation is considered a leftover of an interrupted reopen and is removed first. The caller must therefore ensure that the same
-     * layer is not reopened concurrently.
+     * layer is not reopened concurrently. The caller must also ensure that a CLOSED layer is not reopened while it is being archived, as its staging directory would be renamed while it is being
+     * read.
      *
      * @throws IllegalStateException if the layer is not in the CLOSED or ARCHIVED state
      * @throws IOException           if the layer cannot be reopened

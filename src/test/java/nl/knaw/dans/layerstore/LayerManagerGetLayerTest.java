@@ -18,6 +18,10 @@ package nl.knaw.dans.layerstore;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.commons.io.IOUtils.toInputStream;
@@ -111,4 +115,44 @@ public class LayerManagerGetLayerTest extends AbstractTestWithTestDir {
         assertThat(layer.getState()).isEqualTo(LayerState.ARCHIVED);
     }
 
+    @Test
+    public void should_find_layer_while_its_staging_dir_is_being_renamed() throws Exception {
+        createStagingRoot();
+        createArchiveRoot();
+        var id = 1234567890123L;
+        var open = stagingRoot.resolve(Long.toString(id));
+        var closed = stagingRoot.resolve(id + ".closed");
+        var partial = stagingRoot.resolve(id + ".partial");
+        Files.createDirectories(open);
+        // A newer layer is the top layer, so that a new object is created every time the layer is looked up
+        Files.createDirectories(stagingRoot.resolve(Long.toString(id + 1)));
+        var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot));
+        var done = new AtomicBoolean();
+
+        var renamer = CompletableFuture.runAsync(() -> {
+            try {
+                while (!done.get()) {
+                    // In reality, successive renames of the same layer are separate operations, so they never follow each other immediately
+                    Files.move(open, closed);
+                    Thread.sleep(2);
+                    Files.move(closed, partial);
+                    Thread.sleep(2);
+                    Files.move(partial, open);
+                    Thread.sleep(2);
+                }
+            }
+            catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        try {
+            for (int i = 0; i < 50_000; i++) {
+                assertThat(layerManager.getLayer(id).getId()).isEqualTo(id);
+            }
+        }
+        finally {
+            done.set(true);
+        }
+        renamer.get(10, TimeUnit.SECONDS);
+    }
 }

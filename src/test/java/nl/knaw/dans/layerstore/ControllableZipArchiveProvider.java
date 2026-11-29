@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 class ControllableZipArchiveProvider implements ArchiveProvider {
     private final ZipArchiveProvider delegate;
 
+    final AtomicInteger existsChecks = new AtomicInteger();
     final AtomicInteger recallRequests = new AtomicInteger();
     final CountDownLatch unarchiveStarted = new CountDownLatch(1);
     final CountDownLatch unarchiveMayProceed = new CountDownLatch(1);
@@ -97,6 +98,7 @@ class ControllableZipArchiveProvider implements ArchiveProvider {
 
     @Override
     public boolean exists(long layerId) {
+        existsChecks.incrementAndGet();
         return delegate.exists(layerId);
     }
 

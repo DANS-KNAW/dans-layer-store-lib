@@ -187,6 +187,11 @@ public class LayeredItemStore implements ItemStore {
      * <p>
      * The top layer is always open and cannot be reopened. Reopening other layers does not affect writing to the top layer. A reopened layer must be
      * closed and archived again explicitly.
+     * <p>
+     * The caller must ensure that the layer is not being archived at the same time, whether by {@link #archiveLayer(long, boolean)},
+     * {@link #archiveLayerDirectly(long, boolean)} or a scheduled job of a {@link LayerArchiver}. A layer is in the CLOSED state while it is being
+     * archived, so this method does not refuse to reopen it, but doing so renames the staging directory while the archiver is reading it. That makes
+     * the archiving fail, or may even result in an incomplete archive.
      *
      * @param layerId the id of the layer to reopen
      * @throws IllegalArgumentException if no layer with the specified id exists

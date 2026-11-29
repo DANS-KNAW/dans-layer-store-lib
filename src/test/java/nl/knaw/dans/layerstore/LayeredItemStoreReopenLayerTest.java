@@ -175,4 +175,32 @@ public class LayeredItemStoreReopenLayerTest extends AbstractLayerDatabaseTest {
         assertThat(archiveProvider.recallRequests).hasValue(0);
         assertThat(store.isLayerRecalled(topLayerId)).isTrue();
     }
+
+    @Test
+    public void should_check_existence_of_archive_only_once_per_operation() throws Exception {
+        var archiveProvider = new ControllableZipArchiveProvider(archiveRoot);
+        var store = createStore(archiveProvider, null);
+        var oldLayerId = store.newTopLayer();
+        store.newTopLayer();
+
+        archiveProvider.existsChecks.set(0);
+        assertThat(store.getLayerState(oldLayerId)).isEqualTo(LayerState.ARCHIVED);
+        assertThat(archiveProvider.existsChecks).hasValue(1);
+
+        archiveProvider.existsChecks.set(0);
+        store.isLayerRecalled(oldLayerId);
+        assertThat(archiveProvider.existsChecks).hasValue(1);
+
+        archiveProvider.existsChecks.set(0);
+        store.requestLayerRecall(oldLayerId);
+        assertThat(archiveProvider.existsChecks).hasValue(1);
+
+        archiveProvider.existsChecks.set(0);
+        store.reopenLayer(oldLayerId);
+        assertThat(archiveProvider.existsChecks).hasValue(1);
+
+        archiveProvider.existsChecks.set(0);
+        assertThat(store.getLayerState(oldLayerId)).isEqualTo(LayerState.OPEN);
+        assertThat(archiveProvider.existsChecks).hasValue(0);
+    }
 }
