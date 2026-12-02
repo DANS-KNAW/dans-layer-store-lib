@@ -132,4 +132,16 @@ public class LayerDatabaseListDirectoryTest extends AbstractLayerDatabaseTest {
             .hasMessage("No such directory: dir/does-not-exist");
     }
 
+    @Test
+    public void should_treat_underscore_and_percent_in_directory_name_as_ordinary_characters() throws Exception {
+        addToDb(1L, "a_", Type.Directory);
+        addToDb(1L, "a_/file1", Type.File);
+        addToDb(1L, "a%", Type.Directory);
+        addToDb(1L, "ab", Type.Directory);
+        addToDb(1L, "ab/file2", Type.File);
+        assertThat(db.listDirectory("a_")).asInstanceOf(InstanceOfAssertFactories.list(Item.class))
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("generatedId")
+            .containsExactly(new Item("a_/file1", Type.File));
+        assertThat(db.listDirectory("a%")).asInstanceOf(InstanceOfAssertFactories.list(Item.class)).isEmpty();
+    }
 }

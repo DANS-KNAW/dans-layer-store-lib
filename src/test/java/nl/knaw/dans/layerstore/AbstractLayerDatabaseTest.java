@@ -43,6 +43,26 @@ public abstract class AbstractLayerDatabaseTest extends AbstractTestWithTestDir 
         db = new LayerDatabaseImpl(new PersistenceProviderImpl<>(daoTestExtension.getSessionFactory(), ItemRecord.class));
     }
 
+    /**
+     * An action that may throw a checked exception, to be run in a transaction with {@link #inTransaction(TransactionalAction)}.
+     */
+    protected interface TransactionalAction {
+        void run() throws Exception;
+    }
+
+    /**
+     * Runs the action in a transaction, as a service does with a unit of work. Without a transaction, Hibernate does not flush deletes before the
+     * next query, so those queries would still see the deleted records.
+     *
+     * @param action the action to run
+     */
+    protected void inTransaction(TransactionalAction action) {
+        daoTestExtension.inTransaction(() -> {
+            action.run();
+            return null;
+        });
+    }
+
     protected ItemRecord addToDb(Long layerId, String path, Type type) {
         return daoTestExtension.inTransaction(() -> {
             var record = ItemRecord.builder()

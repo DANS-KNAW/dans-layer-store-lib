@@ -42,6 +42,8 @@ import static nl.knaw.dans.layerstore.Item.Type;
 @AllArgsConstructor
 @Slf4j
 public class LayerDatabaseImpl implements LayerDatabase {
+    private static final char LIKE_ESCAPE = '!';
+
     private PersistenceProvider<ItemRecord> persistenceProvider;
 
     @Override
@@ -76,8 +78,8 @@ public class LayerDatabaseImpl implements LayerDatabase {
         CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
         CriteriaQuery<ItemRecord> cq = cb.createQuery(ItemRecord.class);
         Root<ItemRecord> itemRecordRoot = cq.from(ItemRecord.class);
-        Predicate hasParentPath = cb.like(itemRecordRoot.get("path"), directoryPath + "%");
-        Predicate notSubdirectory = cb.notLike(itemRecordRoot.get("path"), directoryPath + "%/%");
+        Predicate hasParentPath = cb.like(itemRecordRoot.get("path"), escapeLike(directoryPath) + "%", LIKE_ESCAPE);
+        Predicate notSubdirectory = cb.notLike(itemRecordRoot.get("path"), escapeLike(directoryPath) + "%/%", LIKE_ESCAPE);
         Predicate notSamePath = cb.notEqual(itemRecordRoot.get("path"), directoryPath);
         cq.where(cb.and(hasParentPath, notSubdirectory, notSamePath));
         cq.orderBy(cb.asc(itemRecordRoot.get("path")), cb.desc(itemRecordRoot.get("layerId")));
@@ -96,7 +98,7 @@ public class LayerDatabaseImpl implements LayerDatabase {
         CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
         CriteriaQuery<Boolean> cq = cb.createQuery(Boolean.class);
         Root<ItemRecord> itemRecordRoot = cq.from(ItemRecord.class);
-        Predicate hasParentPath = cb.like(itemRecordRoot.get("path"), directoryPath + "%");
+        Predicate hasParentPath = cb.like(itemRecordRoot.get("path"), escapeLike(directoryPath) + "%", LIKE_ESCAPE);
         String pathWithoutTrailingSlash = directoryPath.endsWith("/") ? directoryPath.substring(0, directoryPath.length() - 1) : directoryPath;
         Predicate notSamePath = cb.notEqual(itemRecordRoot.get("path"), pathWithoutTrailingSlash);
         cq.select(cb.literal(true)).where(cb.and(hasParentPath, notSamePath));
@@ -110,7 +112,7 @@ public class LayerDatabaseImpl implements LayerDatabase {
         CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
         CriteriaQuery<ItemRecord> cq = cb.createQuery(ItemRecord.class);
         Root<ItemRecord> itemRecordRoot = cq.from(ItemRecord.class);
-        Predicate hasParentPath = cb.like(itemRecordRoot.get("path"), directoryPath + "%");
+        Predicate hasParentPath = cb.like(itemRecordRoot.get("path"), escapeLike(directoryPath) + "%", LIKE_ESCAPE);
         Predicate notSamePath = cb.notEqual(itemRecordRoot.get("path"), directoryPath);
         cq.where(cb.and(hasParentPath, notSamePath));
         cq.orderBy(cb.asc(itemRecordRoot.get("path")), cb.desc(itemRecordRoot.get("layerId")));
@@ -177,6 +179,46 @@ public class LayerDatabaseImpl implements LayerDatabase {
         cq.orderBy(cb.desc(itemRecordRoot.get("layerId")));
         TypedQuery<ItemRecord> query = persistenceProvider.createQuery(cq);
         return query.getResultList();
+    }
+
+    @Override
+    public List<ItemRecord> getRecordsUnder(String path) {
+        checkNotRoot(path);
+        CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
+        CriteriaQuery<ItemRecord> cq = cb.createQuery(ItemRecord.class);
+        Root<ItemRecord> itemRecordRoot = cq.from(ItemRecord.class);
+        cq.select(itemRecordRoot).where(cb.or(
+            cb.equal(itemRecordRoot.get("path"), path),
+            cb.like(itemRecordRoot.get("path"), escapeLike(path) + "/%", LIKE_ESCAPE)));
+        return persistenceProvider.createQuery(cq).getResultList();
+    }
+
+    @Override
+    public boolean hasRecordsBelow(long layerId, String path) {
+        checkNotRoot(path);
+        CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
+        CriteriaQuery<Boolean> cq = cb.createQuery(Boolean.class);
+        Root<ItemRecord> itemRecordRoot = cq.from(ItemRecord.class);
+        cq.select(cb.literal(true)).where(cb.and(
+            cb.equal(itemRecordRoot.get("layerId"), layerId),
+            cb.like(itemRecordRoot.get("path"), escapeLike(path) + "/%", LIKE_ESCAPE)));
+        return persistenceProvider.createQuery(cq).setMaxResults(1).getResultStream().findFirst().isPresent();
+    }
+
+    private static void checkNotRoot(String path) {
+        if (path == null || path.isEmpty()) {
+            throw new IllegalArgumentException("path must not be null or empty");
+        }
+    }
+
+    /*
+     * Escapes the wildcards of LIKE, so that a path containing '_' or '%' only matches itself.
+     */
+    private static String escapeLike(String value) {
+        return value
+            .replace(String.valueOf(LIKE_ESCAPE), String.valueOf(LIKE_ESCAPE) + LIKE_ESCAPE)
+            .replace("%", LIKE_ESCAPE + "%")
+            .replace("_", LIKE_ESCAPE + "_");
     }
 
     @Override

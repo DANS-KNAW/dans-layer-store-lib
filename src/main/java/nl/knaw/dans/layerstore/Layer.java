@@ -92,7 +92,8 @@ interface Layer {
     void createDirectories(String path) throws IOException;
 
     /**
-     * Deletes the directory at the given path, including all its contents. Not allowed when the layer is closed.
+     * Deletes the directory at the given path, including all its contents. Does nothing if the directory does not exist. Not allowed when the layer
+     * is closed.
      *
      * @param path the path of the directory relative to the storage root
      * @throws IOException if the directory cannot be deleted
@@ -129,7 +130,7 @@ interface Layer {
     void writeFile(String filePath, InputStream content) throws IOException;
 
     /**
-     * Deletes the files pointed to by <code>paths</code>. Not allowed when the layer is closed.
+     * Deletes the files pointed to by <code>paths</code>. Files that do not exist are ignored. Not allowed when the layer is closed.
      *
      * @param paths the paths of the files to be deleted
      * @throws IOException if the files cannot be deleted

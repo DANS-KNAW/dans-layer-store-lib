@@ -27,13 +27,16 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
@@ -506,52 +509,132 @@ public class LayeredItemStore implements ItemStore {
         }
     }
 
+    /**
+     * Deletes the directory at the given path, including all its contents, from every layer that contains any of it. This requires all those layers
+     * to be OPEN; otherwise nothing is deleted. Normally only the top layer is open, so a directory that is also in an older layer can only be
+     * deleted after that layer has been reopened (see {@link #reopenLayer(long)}).
+     * <p>
+     * The layers are processed one by one. In each, the directory is first deleted from the staging directory and then its records are deleted from
+     * the database. If the operation is interrupted, it can be repeated to complete it.
+     *
+     * @param path the path of the directory relative to the storage root; must not be empty
+     * @throws IllegalArgumentException if the path is empty
+     * @throws NoSuchFileException      if the path does not exist
+     * @throws NotDirectoryException    if the path is not a directory
+     * @throws IllegalStateException    if any of the layers containing the directory or part of it is not OPEN
+     * @throws IOException              if an I/O error occurs
+     */
     @Override
     public void deleteDirectory(String path) throws IOException {
-        checkAllSourceFilesOnlyInTopLayer(path, "deleteDirectory");
-        layerManager.getTopLayer().deleteDirectory(path);
-        var items = database.listRecursive(path);
-        items.add(new Item(path, Item.Type.Directory));
-        var idsToDelete = items.stream()
-            .map(item -> getIdFromDb(item.getPath()))
-            .mapToLong(Long::longValue).toArray();
-        database.deleteRecordsById(idsToDelete);
-    }
-
-    private Long getIdFromDb(String path) {
-        var records = database.getRecordsByPath(path);
-        if (records.size() != 1) {
-            var message = "Expecting 1 but got %d records for %s"
-                .formatted(records.size(), path);
-            throw new IllegalStateException(message);
+        if (path == null || path.isEmpty()) {
+            throw new IllegalArgumentException("Cannot delete the root directory");
         }
-        return records.get(0).getGeneratedId();
+        var recordsOfPath = database.getRecordsByPath(path);
+        if (recordsOfPath.isEmpty()) {
+            throw new NoSuchFileException("No such directory: " + path);
+        }
+        if (recordsOfPath.stream().anyMatch(r -> r.getType() != Item.Type.Directory)) {
+            throw new NotDirectoryException("Not a directory: " + path);
+        }
+        var recordsByLayer = groupByLayer(database.getRecordsUnder(path));
+        for (var layer : getOpenLayers(recordsByLayer.keySet(), "delete directory " + path)) {
+            layer.deleteDirectory(path);
+            database.deleteRecordsById(toIds(recordsByLayer.get(layer.getId())));
+        }
     }
 
+    /**
+     * Deletes the files at the given paths from every layer that contains them. Paths that do not exist are ignored. This requires all those layers
+     * to be OPEN; otherwise nothing is deleted. The layers are processed in the same way as by {@link #deleteDirectory(String)}.
+     *
+     * @param paths the paths of the files relative to the storage root
+     * @throws IllegalStateException if any of the layers containing one of the files is not OPEN
+     * @throws IOException           if an I/O error occurs
+     */
     @Override
     public void deleteFiles(List<String> paths) throws IOException {
-        var layerPaths = new HashMap<Long, List<String>>();
-        for (String path : paths) {
-            var layers = database.findLayersContaining(path);
-            for (Long layerId : layers) {
-                layerPaths.computeIfAbsent(layerId, k -> new ArrayList<>()).add(path);
-            }
+        var records = new ArrayList<ItemRecord>();
+        for (var path : paths.stream().distinct().toList()) {
+            records.addAll(database.getRecordsByPath(path));
         }
-        // Delete the files in each layer, assuming old layers are closed
-        for (var entry : layerPaths.entrySet().stream().sorted().toList()) {
-            var layer = layerManager.getLayer(entry.getKey());
-            if (layer.getState() == LayerState.OPEN) {
-                layer.deleteFiles(entry.getValue());
-            }
-            else {
-                throw new IllegalStateException("Cannot delete files from closed layer " + layer.getId());
-            }
+        var recordsByLayer = groupByLayer(records);
+        for (var layer : getOpenLayers(recordsByLayer.keySet(), "delete files")) {
+            var recordsInLayer = recordsByLayer.get(layer.getId());
+            layer.deleteFiles(recordsInLayer.stream().map(ItemRecord::getPath).toList());
+            database.deleteRecordsById(toIds(recordsInLayer));
         }
+    }
 
-        // Delete the records from the database
-        var idsToDelete = paths.stream().map(this::getIdFromDb)
-            .mapToLong(Long::longValue).toArray();
-        database.deleteRecordsById(idsToDelete);
+    /**
+     * Deletes empty directories upwards, starting at the given path, separately in each layer. In a layer, a directory is deleted if the layer
+     * contains nothing below it, even if other layers do; it is then deleted from the staging directory first and then from the database. The walk
+     * upwards stops at the first directory that is not empty in that layer, and the root is never deleted.
+     * <p>
+     * Only OPEN layers are changed. A layer that is not OPEN is skipped rather than refused, because ocfl-java also calls this outside of purges. As
+     * a result, an empty directory in a layer that is not OPEN is left in place. The state of a layer is only determined when it contains a directory
+     * to delete, because that may require contacting the archive.
+     *
+     * @param path the path of the directory relative to the storage root
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void deleteEmptyDirsUp(String path) throws IOException {
+        if (path == null || path.isEmpty()) {
+            return;
+        }
+        for (var layerId : database.findLayersContaining(path).stream().sorted().toList()) {
+            deleteEmptyDirsUp(layerId, path);
+        }
+    }
+
+    private void deleteEmptyDirsUp(long layerId, String path) throws IOException {
+        Layer layer = null;
+        var current = path;
+        while (!current.isEmpty()) {
+            var record = getRecordInLayer(layerId, current);
+            if (record.isEmpty() || record.get().getType() != Item.Type.Directory || database.hasRecordsBelow(layerId, current)) {
+                return;
+            }
+            if (layer == null) {
+                layer = layerManager.getLayer(layerId);
+                if (layer.getState() != LayerState.OPEN) {
+                    log.debug("Not deleting empty directory {} from layer {}, because it is not OPEN", current, layerId);
+                    return;
+                }
+            }
+            layer.deleteDirectory(current);
+            database.deleteRecordsById(record.get().getGeneratedId());
+            var lastSlash = current.lastIndexOf('/');
+            current = lastSlash < 0 ? "" : current.substring(0, lastSlash);
+        }
+    }
+
+    private Optional<ItemRecord> getRecordInLayer(long layerId, String path) {
+        return database.getRecordsByPath(path).stream().filter(r -> r.getLayerId() == layerId).findFirst();
+    }
+
+    private static Map<Long, List<ItemRecord>> groupByLayer(List<ItemRecord> records) {
+        var recordsByLayer = new TreeMap<Long, List<ItemRecord>>();
+        for (var record : records) {
+            recordsByLayer.computeIfAbsent(record.getLayerId(), k -> new ArrayList<>()).add(record);
+        }
+        return recordsByLayer;
+    }
+
+    private static long[] toIds(List<ItemRecord> records) {
+        return records.stream().mapToLong(ItemRecord::getGeneratedId).toArray();
+    }
+
+    /*
+     * Returns the layers with the given ids, oldest first, or throws if any of them is not OPEN, so that nothing is changed in that case.
+     */
+    private List<Layer> getOpenLayers(Collection<Long> layerIds, String action) {
+        var layers = layerIds.stream().sorted().map(layerManager::getLayer).toList();
+        var notOpen = layers.stream().filter(layer -> layer.getState() != LayerState.OPEN).map(Layer::getId).toList();
+        if (!notOpen.isEmpty()) {
+            throw new IllegalStateException("Cannot %s, because the following layers are not OPEN: %s".formatted(action, notOpen));
+        }
+        return layers;
     }
 
     @Override

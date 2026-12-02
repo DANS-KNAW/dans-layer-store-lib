@@ -120,6 +120,11 @@ The transitions between these states are as follows:
   the top layer; a reopened layer must be closed and archived again explicitly. If the archive must first be recalled (e.g., from tape), the client can
   call `requestLayerRecall` and poll `isLayerRecalled` before calling `reopenLayer`, so that the reopen itself does not have to wait for the recall.
 
+Files and directories are written to the top layer only, but deleting removes them from every layer that contains them; otherwise an older copy would
+become visible again. `deleteDirectory` and `deleteFiles` therefore require all those layers to be OPEN, and change nothing if one of them is not. To
+remove something that is also in an older layer permanently, for example to purge an OCFL object, reopen the layers that contain it, delete it, and then
+close and archive those layers again with `overwrite = true`.
+
 [OCFL]: https://ocfl.io/
 
 [ocfl-java]: https://github.com/OCFL/ocfl-java
