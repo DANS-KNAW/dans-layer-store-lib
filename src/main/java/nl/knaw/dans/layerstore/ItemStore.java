@@ -17,6 +17,8 @@ package nl.knaw.dans.layerstore;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -36,8 +38,8 @@ public interface ItemStore {
      *
      * @param directoryPath the directory path relative to the storage root
      * @return the items in the directory
-     * @throws java.nio.file.NoSuchFileException   if the directory does not exist in any of the layers
-     * @throws java.nio.file.NotDirectoryException if the path exists but is not a directory
+     * @throws NoSuchFileException   if the directory does not exist in any of the layers
+     * @throws NotDirectoryException if the path exists but is not a directory
      */
     List<Item> listDirectory(String directoryPath) throws IOException;
 
@@ -46,8 +48,8 @@ public interface ItemStore {
      *
      * @param directoryPath the directory path relative to the storage root
      * @return true if the directory is empty, false otherwise
-     * @throws java.nio.file.NoSuchFileException   if the directory does not exist in any of the layers
-     * @throws java.nio.file.NotDirectoryException if the path exists but is not a directory
+     * @throws NoSuchFileException   if the directory does not exist in any of the layers
+     * @throws NotDirectoryException if the path exists but is not a directory
      */
     boolean directoryIsEmpty(String directoryPath) throws IOException;
 
@@ -56,8 +58,8 @@ public interface ItemStore {
      *
      * @param directoryPath the directory path relative to the storage root
      * @return the items in the directory and its subdirectories
-     * @throws java.nio.file.NoSuchFileException   if the directory does not exist in any of the layers
-     * @throws java.nio.file.NotDirectoryException if the path exists but is not a directory
+     * @throws NoSuchFileException   if the directory does not exist in any of the layers
+     * @throws NotDirectoryException if the path exists but is not a directory
      */
     List<Item> listRecursive(String directoryPath) throws IOException;
 
@@ -124,20 +126,33 @@ public interface ItemStore {
     /**
      * Deletes the directory at the given path, including all its contents.
      *
-     * @param path the path of the directory relative to the storage root
-     * @throws IllegalArgumentException if the path does not exist or is not a directory
+     * @param path the path of the directory relative to the storage root; must not be empty
+     * @throws IllegalArgumentException if the path is empty
+     * @throws NoSuchFileException      if the path does not exist
+     * @throws NotDirectoryException    if the path is not a directory
      * @throws IllegalStateException    if the implementation has persisted the directory, or part of it in a way that does not allow it to be
      *                                  deleted
      */
     void deleteDirectory(String path) throws IOException;
 
     /**
-     * Deletes the files at the given paths.
+     * Deletes the files at the given paths. Paths that do not exist are ignored.
      *
      * @param paths the paths of the files relative to the storage root
-     * @throws IllegalArgumentException if any of the paths does not exist or is a directory
+     * @throws IllegalStateException if the implementation has persisted any of the files in a way that does not allow it to be deleted
      */
     void deleteFiles(List<String> paths) throws IOException;
+
+    /**
+     * Deletes the directory at the given path if it is empty, and then each of its ancestors that has become empty, stopping at the first one that is
+     * not empty. The root of the storage is never deleted. Does nothing if the path does not exist.
+     * <p>
+     * An implementation that has persisted directories in a way that does not allow them to be deleted may leave those in place.
+     *
+     * @param path the path of the directory relative to the storage root
+     * @throws IOException if an I/O error occurs
+     */
+    void deleteEmptyDirsUp(String path) throws IOException;
 
     /**
      * Creates the directory at the specified path, including any necessary but nonexistent parent directories. If the directory already exists, no

@@ -97,6 +97,25 @@ public interface LayerDatabase {
     List<ItemRecord> getRecordsByPath(String path);
 
     /**
+     * Returns the records for the given path and everything below it, in any layer. Unlike {@link #listRecursive(String)}, this returns every record,
+     * not only the one in the newest layer, and it includes the record for the path itself. A sibling whose name starts with the same characters,
+     * such as <code>a/bc</code> for <code>a/b</code>, is not included.
+     *
+     * @param path the path relative to the root of the storage; must not be empty
+     * @return the records, in no particular order
+     */
+    List<ItemRecord> getRecordsUnder(String path);
+
+    /**
+     * Returns whether the given layer has a record for anything below the given path, i.e., whether the directory is not empty in that layer.
+     *
+     * @param layerId the id of the layer
+     * @param path    the path of the directory relative to the root of the storage; must not be empty
+     * @return true if the layer has a record below the path, false otherwise
+     */
+    boolean hasRecordsBelow(long layerId, String path);
+
+    /**
      * Returns whether the given path exists in the database.
      *
      * @param path the path relative to the root of the storage

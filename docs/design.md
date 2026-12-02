@@ -81,6 +81,15 @@ Consequences for implementers:
   database: the first of `getRecordsByPath(path)` is the latest version, and its `layerId` tells which layer to read from.
 * Writes go to the top layer only. Operations that must change files existing only in older layers (e.g. `moveDirectoryInternal`) fail if the source files are
   not all in the top layer (`checkAllSourceFilesOnlyInTopLayer`).
+* Deletes (`deleteDirectory`, `deleteFiles`) are the exception: they remove a path from every layer that contains it, because otherwise an older copy would
+  become visible again. They require all those layers to be OPEN and change nothing otherwise, so a path that is also in an older layer can only be deleted
+  after that layer has been reopened. Each layer is handled in turn: first the item is deleted from the staging directory, then its records are deleted. If
+  that is interrupted, the result is a record without an item, which `checkLayerItemRecords` reports, and repeating the delete completes it.
+* `deleteEmptyDirsUp` decides per layer whether a directory is empty, because a directory can be empty in one layer while another layer still has content in it.
+  It only changes OPEN layers and skips the others, so it can also be used when only the top layer is open. It determines the state of a layer only if there is
+  something to delete in it, because that may require contacting the archive.
+* Paths are matched with `LIKE` in the database. The wildcards `_` and `%` in paths are escaped, so that `a_b` does not match `axb`, and a prefix is always
+  followed by `/`, so that `a/b` does not match `a/bc`.
 * Parent directories must exist in the store before a file is written; missing ancestors are created in both the top layer and the database.
 
 ## Database-backed content

@@ -82,4 +82,14 @@ public class LayerDatabaseDirectoryIsEmptyTest extends AbstractLayerDatabaseTest
             .isInstanceOf(NoSuchFileException.class)
             .hasMessage("No such directory: dir/does-not-exist");
     }
+
+    @Test
+    public void should_treat_underscore_and_percent_in_directory_name_as_ordinary_characters() throws Exception {
+        addToDb(1L, "a_", Type.Directory);
+        addToDb(1L, "a%", Type.Directory);
+        addToDb(1L, "ab", Type.Directory);
+        addToDb(1L, "ab/file", Type.File);
+        assertThat(db.directoryIsEmpty("a_")).isTrue();
+        assertThat(db.directoryIsEmpty("a%")).isTrue();
+    }
 }

@@ -90,7 +90,7 @@ class LayerImpl implements Layer {
             throw new IllegalArgumentException("Paths cannot be null");
         for (String path : paths) {
             validatePath(path);
-            Files.delete(stagingDir.getPath().resolve(path));
+            Files.deleteIfExists(stagingDir.getPath().resolve(path));
         }
     }
 

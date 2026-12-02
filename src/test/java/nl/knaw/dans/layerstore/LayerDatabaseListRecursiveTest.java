@@ -99,4 +99,17 @@ public class LayerDatabaseListRecursiveTest extends AbstractLayerDatabaseTest {
             );
     }
 
+    @Test
+    public void listRecursive_should_treat_underscore_and_percent_in_directory_name_as_ordinary_characters() throws Exception {
+        addToDb(1L, "a_", Item.Type.Directory);
+        addToDb(1L, "a_/file1", Item.Type.File);
+        addToDb(1L, "a%", Item.Type.Directory);
+        addToDb(1L, "ab", Item.Type.Directory);
+        addToDb(1L, "ab/sub", Item.Type.Directory);
+        addToDb(1L, "ab/sub/file2", Item.Type.File);
+        assertThat(db.listRecursive("a_")).asInstanceOf(InstanceOfAssertFactories.list(Item.class))
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("generatedId")
+            .containsExactly(Item.builder().path("a_/file1").type(Item.Type.File).build());
+        assertThat(db.listRecursive("a%")).asInstanceOf(InstanceOfAssertFactories.list(Item.class)).isEmpty();
+    }
 }

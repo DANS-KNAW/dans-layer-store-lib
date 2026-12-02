@@ -88,12 +88,15 @@ public class LayeredItemStoreMoveDirectoryIntoTest extends AbstractLayerDatabase
         layeredStore.createDirectories("a/b");
         createArchiveRoot();
         layerManager.newTopLayer();
-        layeredStore.deleteDirectory("a/b");
+        var topLayerId = layerManager.getTopLayer().getId();
 
+        // The parent a/b only exists in the archived layer
         layeredStore.moveDirectoryInto(testDir.resolve("x"), "a/b/c");
 
         assertThat(layeredStore.listRecursive("a").stream().map(Item::getPath))
             .containsExactlyInAnyOrder("a/b", "a/b/c", "a/b/c/test2.txt", "a/b/c/y", "a/b/c/y/test1.txt");
+        assertThat(stagingRoot.resolve(topLayerId + "/a/b/c/y/test1.txt")).exists();
+        assertThat(db.findLayersContaining("a/b")).contains(topLayerId);
     }
 
     @Test

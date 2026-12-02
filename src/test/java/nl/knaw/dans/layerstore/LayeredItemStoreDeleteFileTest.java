@@ -18,6 +18,7 @@ package nl.knaw.dans.layerstore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -83,5 +84,88 @@ public class LayeredItemStoreDeleteFileTest extends AbstractLayerDatabaseTest {
             db.getAllRecords().toList().stream().map(ItemRecord::getPath)
         );
         assertThat(list2).containsExactlyInAnyOrder("", "a", "a/b", "a/b/c", "a/b/c/d");
+    }
+
+    private List<String> recordsInDb() {
+        return daoTestExtension.inTransaction(() -> db.getAllRecords().map(r -> r.getLayerId() + ":" + r.getPath()).toList());
+    }
+
+    private void writeFile(LayeredItemStore store, String path) throws Exception {
+        store.writeFile(path, toInputStream("content of " + path, UTF_8));
+    }
+
+    @Test
+    public void should_delete_files_from_all_layers_if_they_are_open() throws Exception {
+        // Also a regression test: with files in two or more layers, deleteFiles used to sort Map.Entry objects, which are not Comparable
+        var store = new LayeredItemStore(db, new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot)));
+        var layer1 = store.newTopLayer();
+        store.createDirectories("a");
+        writeFile(store, "a/file1.txt");
+        writeFile(store, "a/file2.txt");
+        var layer2 = store.newTopLayer();
+        writeFile(store, "a/file1.txt");
+        var layer3 = store.newTopLayer();
+        writeFile(store, "a/file1.txt");
+        writeFile(store, "a/keep.txt");
+        store.reopenLayer(layer1);
+        store.reopenLayer(layer2);
+
+        inTransaction(() -> store.deleteFiles(List.of("a/file1.txt", "a/file2.txt")));
+
+        assertThat(recordsInDb()).containsExactlyInAnyOrder(
+            layer1 + ":", layer1 + ":a",
+            layer2 + ":", layer2 + ":a",
+            layer3 + ":", layer3 + ":a", layer3 + ":a/keep.txt");
+        for (var layerId : List.of(layer1, layer2, layer3)) {
+            assertThat(stagingRoot.resolve(layerId + "/a/file1.txt")).doesNotExist();
+            store.checkLayerItemRecords(layerId);
+        }
+    }
+
+    @Test
+    public void should_change_nothing_if_one_of_the_layers_is_not_open() throws Exception {
+        var store = new LayeredItemStore(db, new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot)));
+        var layer1 = store.newTopLayer();
+        writeFile(store, "file.txt");
+        var layer2 = store.newTopLayer();
+        writeFile(store, "file.txt");
+        var recordsBefore = recordsInDb();
+
+        assertThatThrownBy(() -> store.deleteFiles(List.of("file.txt")))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot delete files, because the following layers are not OPEN: [" + layer1 + "]");
+
+        assertThat(recordsInDb()).containsExactlyInAnyOrderElementsOf(recordsBefore);
+        assertThat(stagingRoot.resolve(layer2 + "/file.txt")).exists();
+    }
+
+    @Test
+    public void should_ignore_paths_that_do_not_exist() throws Exception {
+        var store = new LayeredItemStore(db, new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot)));
+        var layerId = store.newTopLayer();
+        writeFile(store, "file.txt");
+
+        inTransaction(() -> store.deleteFiles(List.of("file.txt", "does-not-exist.txt", "file.txt")));
+
+        assertThat(recordsInDb()).containsExactly(layerId + ":");
+        store.checkLayerItemRecords(layerId);
+    }
+
+    @Test
+    public void should_complete_the_deletion_when_repeated_after_an_interruption() throws Exception {
+        var store = new LayeredItemStore(db, new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot)));
+        var layer1 = store.newTopLayer();
+        writeFile(store, "file.txt");
+        var layer2 = store.newTopLayer();
+        writeFile(store, "file.txt");
+        store.reopenLayer(layer1);
+        // Simulate an interruption after the file was deleted from the staging directory of layer 1, but before its record was deleted
+        Files.delete(stagingRoot.resolve(layer1 + "/file.txt"));
+
+        inTransaction(() -> store.deleteFiles(List.of("file.txt")));
+
+        assertThat(store.existsPath("file.txt")).isFalse();
+        store.checkLayerItemRecords(layer1);
+        store.checkLayerItemRecords(layer2);
     }
 }
