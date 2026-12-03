@@ -49,6 +49,10 @@ Consequences for implementers:
   `Archive` object's own "archived" flag may be stale if another instance for the same layer archived it). The one exception is that a layer object returned by
   `LayerManagerImpl.getLayer()` (other than the top layer) remembers that the archive exists, because archives are never deleted and checking may require a
   remote command. That the archive does *not* exist is never remembered.
+* When only `OPEN` and `CLOSED` matter, use `LayeredItemStore.getStagedLayerState()`. It applies the first two rows of the table above and never asks the
+  `ArchiveProvider`, so it is cheap and works while the archive is unreachable. It returns an empty result for a layer that is not staged, including one that
+  is being unarchived (`<id>.partial`), and for a layer that does not exist; the caller must know from elsewhere (e.g., `listLayerIds()`) that the layer exists,
+  and can then conclude that it is `ARCHIVED`.
 * A layer is archived only when the archive exists **and** the staging directory is gone. Therefore the staging directory is deleted as the last step of
   archiving. While both exist, the layer is still considered `CLOSED`.
 * Operations check the required state first (`checkState`) and are `synchronized` where a state change could otherwise race with the check.

@@ -17,6 +17,7 @@ package nl.knaw.dans.layerstore;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Manages {@link Layer}s. Implementations of this interface should create new layers only through the `newTopLayer` method.
@@ -51,6 +52,15 @@ interface LayerManager {
      * @return the layer
      */
     Layer getLayer(long id);
+
+    /**
+     * Returns the state of the layer with the given id as far as it can be determined from its staging directory alone, without accessing the
+     * archive.
+     *
+     * @param id the id of the layer
+     * @return OPEN or CLOSED if the layer is staged in that state; empty if the layer is not staged (or is being unarchived), or does not exist
+     */
+    Optional<LayerState> getStagedLayerState(long id);
 
     /**
      * Request for the archiving of the given layer. The operation may be performed asynchronously, so the caller should check the layer's state to

@@ -182,6 +182,30 @@ public class LayeredItemStore implements ItemStore {
     }
 
     /**
+     * Returns the state of a layer as far as it can be determined from its staging directory alone. Unlike {@link #getLayerState(long)}, this never
+     * accesses the archive, which may require a remote command, so it is cheap and also works when the archive is not reachable. A layer that exists
+     * but is not staged in the OPEN or CLOSED state is ARCHIVED; this includes a layer that is being unarchived.
+     *
+     * @param layerId the layer identifier
+     * @return OPEN or CLOSED if the layer is staged in that state; empty if it is not staged, is being unarchived, or does not exist
+     */
+    public Optional<LayerState> getStagedLayerState(long layerId) {
+        return layerManager.getStagedLayerState(layerId);
+    }
+
+    /**
+     * Returns the ids of the layers that contain the given path or anything below it, according to the database. Use it to find out which layers have
+     * to be changed to remove a directory, such as an OCFL object root, from the store completely.
+     *
+     * @param path the path relative to the root of the store; must not be empty
+     * @return the layer ids, in ascending order
+     * @throws IllegalArgumentException if the path is empty
+     */
+    public List<Long> findLayersWithRecordsUnder(String path) {
+        return database.findLayersWithRecordsUnder(path);
+    }
+
+    /**
      * Reopens the layer with the specified id in the calling thread, so that its contents can be modified again. A CLOSED layer is reopened directly;
      * an ARCHIVED layer is first unarchived to its staging directory, which may take a long time. While that is in progress, the layer remains in the
      * ARCHIVED state and its contents can still be read. For an archive that must first be recalled, for example from tape, call

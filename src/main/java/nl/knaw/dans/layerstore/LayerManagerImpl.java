@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
@@ -187,6 +188,20 @@ class LayerManagerImpl implements LayerManager {
                 throw new IllegalArgumentException("No layer found with id " + id);
             }
         }
+    }
+
+    @Override
+    public Optional<LayerState> getStagedLayerState(long id) {
+        // Same rules as LayerImpl.getState, except that a layer that is not staged is not looked up in the archive; a .partial staging directory belongs
+        // to a layer that is being unarchived, which is still ARCHIVED
+        var stagingDir = new StagingDir(stagingRoot, id);
+        if (stagingDir.isOpen()) {
+            return Optional.of(LayerState.OPEN);
+        }
+        if (stagingDir.isClosed()) {
+            return Optional.of(LayerState.CLOSED);
+        }
+        return Optional.empty();
     }
 
     // The staging directory may have been renamed since it was looked up
