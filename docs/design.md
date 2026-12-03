@@ -52,7 +52,8 @@ Consequences for implementers:
 * When only `OPEN` and `CLOSED` matter, use `LayeredItemStore.getStagedLayerState()`. It applies the first two rows of the table above and never asks the
   `ArchiveProvider`, so it is cheap and works while the archive is unreachable. It returns an empty result for a layer that is not staged, including one that
   is being unarchived (`<id>.partial`), and for a layer that does not exist; the caller must know from elsewhere (e.g., `listLayerIds()`) that the layer exists,
-  and can then conclude that it is `ARCHIVED`.
+  and can then conclude that it is `ARCHIVED`. If the staging directory it found is renamed before it can be checked (a concurrent close, reopen or
+  unarchive), it looks again, so that a layer that stays staged is not mistaken for an archived one.
 * A layer is archived only when the archive exists **and** the staging directory is gone. Therefore the staging directory is deleted as the last step of
   archiving. While both exist, the layer is still considered `CLOSED`.
 * Operations check the required state first (`checkState`) and are `synchronized` where a state change could otherwise race with the check.
