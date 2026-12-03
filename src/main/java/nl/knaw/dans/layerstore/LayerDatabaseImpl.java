@@ -194,6 +194,19 @@ public class LayerDatabaseImpl implements LayerDatabase {
     }
 
     @Override
+    public List<Long> findLayersWithRecordsUnder(String path) {
+        checkNotRoot(path);
+        CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
+        CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+        Root<ItemRecord> itemRecordRoot = cq.from(ItemRecord.class);
+        cq.select(itemRecordRoot.get("layerId")).distinct(true).where(cb.or(
+                cb.equal(itemRecordRoot.get("path"), path),
+                cb.like(itemRecordRoot.get("path"), escapeLike(path) + "/%", LIKE_ESCAPE)))
+            .orderBy(cb.asc(itemRecordRoot.get("layerId")));
+        return persistenceProvider.createQuery(cq).getResultList();
+    }
+
+    @Override
     public boolean hasRecordsBelow(long layerId, String path) {
         checkNotRoot(path);
         CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();

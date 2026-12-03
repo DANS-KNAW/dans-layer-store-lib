@@ -26,8 +26,10 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -40,6 +42,12 @@ class LayerManagerImpl implements LayerManager {
      * archived layers. Current timestamps have 13 digits. After November 2286, timestamps will have 14 digits.
      */
     private static final Pattern validLayerNamePattern = Pattern.compile("^\\d{13,}(\\.(closed|partial))?$");
+
+    /**
+     * Number of times to look up the staging directory of a layer in {@link #getStagedLayerState(long)} when the directory found has been renamed
+     * before it could be checked.
+     */
+    private static final int MAX_STAGED_STATE_LOOKUPS = 3;
 
     private final Path stagingRoot;
 
@@ -187,6 +195,34 @@ class LayerManagerImpl implements LayerManager {
                 throw new IllegalArgumentException("No layer found with id " + id);
             }
         }
+    }
+
+    @Override
+    public Optional<LayerState> getStagedLayerState(long id) {
+        return getStagedLayerState(() -> new StagingDir(stagingRoot, id));
+    }
+
+    /*
+     * Same rules as LayerImpl.getState, except that a layer that is not staged is not looked up in the archive; a .partial staging directory belongs to a layer that is being unarchived, which is
+     * still ARCHIVED. A close, reopen or unarchive renames the staging directory, so the directory that the lookup found may be gone by the time it is checked. The layer is then looked up again,
+     * so that a layer that stays staged is not reported as not staged. Package-private for testing.
+     */
+    static Optional<LayerState> getStagedLayerState(Supplier<StagingDir> lookup) {
+        for (int attempt = 1; attempt <= MAX_STAGED_STATE_LOOKUPS; attempt++) {
+            var stagingDir = lookup.get();
+            var path = stagingDir.getPath();
+            if (Files.exists(path)) {
+                var name = path.getFileName().toString();
+                if (name.endsWith(".closed")) {
+                    return Optional.of(LayerState.CLOSED);
+                }
+                if (name.endsWith(".partial")) {
+                    return Optional.empty();
+                }
+                return Optional.of(LayerState.OPEN);
+            }
+        }
+        return Optional.empty();
     }
 
     // The staging directory may have been renamed since it was looked up

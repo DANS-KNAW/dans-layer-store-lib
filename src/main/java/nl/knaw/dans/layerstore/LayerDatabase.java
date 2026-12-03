@@ -107,6 +107,16 @@ public interface LayerDatabase {
     List<ItemRecord> getRecordsUnder(String path);
 
     /**
+     * Returns the ids of the layers that have a record for the given path or anything below it, i.e., the layers that
+     * {@link #getRecordsUnder(String)} would return records for. Only the layer ids are read, not the records themselves, so this is cheap even if
+     * the records have content stored in the database.
+     *
+     * @param path the path relative to the root of the storage; must not be empty
+     * @return the layer ids, in ascending order, without duplicates
+     */
+    List<Long> findLayersWithRecordsUnder(String path);
+
+    /**
      * Returns whether the given layer has a record for anything below the given path, i.e., whether the directory is not empty in that layer.
      *
      * @param layerId the id of the layer
