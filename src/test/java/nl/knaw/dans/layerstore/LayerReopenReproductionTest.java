@@ -71,6 +71,10 @@ public class LayerReopenReproductionTest extends AbstractTestWithTestDir {
             }
 
             @Override
+            public void delete() {
+            }
+
+            @Override
             public boolean fileExists(String filePath) {
                 return false;
             }

@@ -85,4 +85,11 @@ class DmfTarArchive implements Archive {
     public Iterator<Item> listAllItems() {
         return new DmfTarArchiveItemIterator(path, dmfTarRunner);
     }
+
+    @Override
+    public void delete() {
+        if (dmfTarRunner.archiveExists(path)) {
+            dmfTarRunner.deleteRemoteArchive(path);
+        }
+    }
 }

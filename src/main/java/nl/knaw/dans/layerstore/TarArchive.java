@@ -176,4 +176,9 @@ class TarArchive implements Archive {
     public Iterator<Item> listAllItems() throws IOException {
         return new TarArchiveItemIterator(tarFile);
     }
+
+    @Override
+    public void delete() throws IOException {
+        Files.deleteIfExists(tarFile);
+    }
 }

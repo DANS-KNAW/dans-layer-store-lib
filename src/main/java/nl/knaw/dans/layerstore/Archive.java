@@ -66,6 +66,13 @@ public interface Archive {
     Iterator<Item> listAllItems() throws IOException;
 
     /**
+     * Deletes the archive. Does nothing if it does not exist, so that an interrupted deletion can be repeated.
+     *
+     * @throws IOException if the archive cannot be deleted
+     */
+    void delete() throws IOException;
+
+    /**
      * Requests that the archive be made available for unarchiving, for example by having it recalled from tape. The method returns without waiting
      * for the recall to complete; use {@link #isRecalled()} to find out when it has. Calling it again while a recall is in progress must be harmless.
      * The default implementation does nothing, which is appropriate for archives that are always available.

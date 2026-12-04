@@ -27,6 +27,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -54,6 +56,11 @@ class LayerManagerImpl implements LayerManager {
     private final ArchiveProvider archiveProvider;
 
     private final LayerArchiver layerArchiver;
+
+    /**
+     * The layers deleted by this instance; their archives no longer exist, even if a layer object obtained before remembers that they do.
+     */
+    private final Set<Long> deletedLayers = ConcurrentHashMap.newKeySet();
 
     @Getter
     private Layer topLayer;
@@ -187,7 +194,8 @@ class LayerManagerImpl implements LayerManager {
         }
         else {
             var stagingDir = new StagingDir(stagingRoot, id);
-            var archiveExists = rememberOnceTrue(() -> archiveProvider.exists(id));
+            var rememberedArchiveExists = rememberOnceTrue(() -> archiveProvider.exists(id));
+            BooleanSupplier archiveExists = () -> !deletedLayers.contains(id) && rememberedArchiveExists.getAsBoolean();
             if (stagingDir.isStaged() || archiveExists.getAsBoolean() || isStagedAfterRefresh(stagingDir)) {
                 return new LayerImpl(id, stagingDir, archiveProvider.createArchive(id), archiveExists);
             }
@@ -195,6 +203,34 @@ class LayerManagerImpl implements LayerManager {
                 throw new IllegalArgumentException("No layer found with id " + id);
             }
         }
+    }
+
+    @Override
+    public void deleteLayer(long id) throws IOException {
+        if (topLayer != null && id == topLayer.getId()) {
+            throw new IllegalStateException("Cannot delete the top layer: " + id);
+        }
+        getLayer(id); // Fails if the layer does not exist
+        var state = getStagedLayerState(id);
+        if (state.isEmpty()) {
+            throw new IllegalStateException("Layer " + id + " is not OPEN or CLOSED; reopen it before deleting it");
+        }
+        var stagingDir = new StagingDir(stagingRoot, id);
+        try (var entries = Files.list(stagingDir.getPath())) {
+            var items = entries.map(path -> path.getFileName().toString()).filter(name -> !ReservedEntries.isReserved(name)).toList();
+            if (!items.isEmpty()) {
+                throw new IllegalStateException("Layer " + id + " is not empty; its staging directory contains " + items);
+            }
+        }
+        if (state.get() == LayerState.OPEN) {
+            // Only a closed staging directory can be deleted (atomically, by renaming it first)
+            stagingDir.close();
+        }
+        log.info("Deleting archive of layer {}", id);
+        archiveProvider.createArchive(id).delete();
+        deletedLayers.add(id);
+        log.info("Deleting staging directory of layer {}", id);
+        stagingDir.delete();
     }
 
     @Override
@@ -232,8 +268,8 @@ class LayerManagerImpl implements LayerManager {
     }
 
     /*
-     * Checking for the existence of an archive may require a remote command. Archives are never deleted, so once an archive is known to exist, there is no need to check again during the
-     * lifetime of the layer object.
+     * Checking for the existence of an archive may require a remote command. Archives are only deleted together with their layer (see deleteLayer, which overrides what is remembered here),
+     * so once an archive is known to exist, there is no need to check again during the lifetime of the layer object.
      */
     private static BooleanSupplier rememberOnceTrue(BooleanSupplier check) {
         var knownToExist = new AtomicBoolean();

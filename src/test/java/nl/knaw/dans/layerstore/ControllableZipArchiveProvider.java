@@ -53,6 +53,11 @@ class ControllableZipArchiveProvider implements ArchiveProvider {
             }
 
             @Override
+            public void delete() throws IOException {
+                archive.delete();
+            }
+
+            @Override
             public void unarchiveTo(Path stagingDir) {
                 unarchiveStarted.countDown();
                 if (holdUpUnarchive) {

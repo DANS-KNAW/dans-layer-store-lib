@@ -214,6 +214,17 @@ public class DmfTarRunner extends AbstractRunner {
         sshRunner.runCommand("rm '" + remotePath.replace("'", "'\\''") + "'");
     }
 
+    /**
+     * Deletes a dmftar directory on the remote host. dmftar makes the directories in it read-only, so they are made writable first.
+     *
+     * @param archiveName the name of the dmftar directory
+     */
+    public void deleteRemoteArchive(String archiveName) {
+        validateArchiveName(archiveName);
+        var remotePath = "'" + remoteBaseDir.resolve(archiveName).toString().replace("'", "'\\''") + "'";
+        sshRunner.runCommand("chmod -R u+w " + remotePath + " && rm -rf " + remotePath);
+    }
+
     public void renameRemoteFile(String oldName, String newName) {
         validateArchiveName(oldName);
         validateArchiveName(newName);

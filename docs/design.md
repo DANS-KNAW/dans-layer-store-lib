@@ -47,8 +47,9 @@ Consequences for implementers:
 
 * Do not cache the layer state. `LayerImpl.getState()` refreshes the `StagingDir` on every call and, if the layer is not staged, asks the `ArchiveProvider` (the
   `Archive` object's own "archived" flag may be stale if another instance for the same layer archived it). The one exception is that a layer object returned by
-  `LayerManagerImpl.getLayer()` (other than the top layer) remembers that the archive exists, because archives are never deleted and checking may require a
-  remote command. That the archive does *not* exist is never remembered.
+  `LayerManagerImpl.getLayer()` (other than the top layer) remembers that the archive exists, because checking may require a remote command and archives are
+  only deleted together with their layer (`deleteLayer`), which makes the layer manager forget what its layer objects remembered. That the archive does *not*
+  exist is never remembered.
 * When only `OPEN` and `CLOSED` matter, use `LayeredItemStore.getStagedLayerState()`. It applies the first two rows of the table above and never asks the
   `ArchiveProvider`, so it is cheap and works while the archive is unreachable. It returns an empty result for a layer that is not staged, including one that
   is being unarchived (`<id>.partial`), and for a layer that does not exist; the caller must know from elsewhere (e.g., `listLayerIds()`) that the layer exists,
@@ -63,7 +64,7 @@ Consequences for implementers:
 * A layer ID is a Unix timestamp in milliseconds; the IDs define the stacking order. The layer with the highest ID is the top layer. Only the top layer is
   written to by normal operations. `newTopLayer()` waits a few milliseconds to avoid ID collisions, then closes and archives the previous top layer.
 * The staging directory name encodes the staging state: `<id>` (open), `<id>.closed` (closed), `<id>.partial` (being unarchived for a `reopen`, not yet usable)
-  and `<id>.deleting` (removal in progress; leftovers are removed on start-up because the layer was archived before deletion started).
+  and `<id>.deleting` (removal in progress; leftovers are removed on start-up because the layer was archived, or deleted, before deletion started).
 * Existence checks on the possible names of a staging directory are not atomic, so a concurrent rename can make it look as if there are two directories, or
   none. `StagingDir(stagingRoot, id)` therefore looks again before believing that.
 * `StagingDir` validates that there is never more than one staging directory per layer ID, and the `LayerManagerImpl` constructor validates that the staging
@@ -96,6 +97,21 @@ Consequences for implementers:
 * Paths are matched with `LIKE` in the database. The wildcards `_` and `%` in paths are escaped, so that `a_b` does not match `axb`, and a prefix is always
   followed by `/`, so that `a/b` does not match `a/bc`.
 * Parent directories must exist in the store before a file is written; missing ancestors are created in both the top layer and the database.
+
+## Deleting layers
+
+`LayeredItemStore.deleteLayer` deletes a layer that contains no items, for example one that a purge has emptied. Its archive must otherwise be kept, or
+rearchived, while it still contains the deleted items.
+
+* Only a staged (OPEN or CLOSED) layer that is not the top layer can be deleted. Whether it is empty is checked in the database (no records other than the
+  root directory) and in the staging directory (no entries other than [reserved entries](#reserved-entries)); an archived layer would have to be recalled to
+  check the latter, so it is refused.
+* The steps are: close the staging directory if it is open, delete the archive, delete the staging directory (renamed to `<id>.deleting` first), and delete
+  the records. Each step can be repeated, so an interrupted deletion is completed by deleting the layer again. If the layer is already gone from storage, only
+  its records are deleted.
+* The records are deleted in the caller's transaction, so after a crash the layer can be in the database but not on storage. `removeRecordsOfDeletedLayers`
+  deletes the records of such layers at start-up, before `checkSameLayersOnStorageAndDb`, but only if they have no records other than the root directory;
+  other layers that are missing on storage are left to the check.
 
 ## Database-backed content
 

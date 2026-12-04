@@ -91,4 +91,17 @@ interface LayerManager {
      * @throws IOException if an I/O error occurs
      */
     List<Long> listLayerIds() throws IOException;
+
+    /**
+     * Deletes the archive and the staging directory of a staged layer whose staging directory contains no items (only
+     * {@link ReservedEntries reserved entries}, if any), in that order, after closing the layer if it is OPEN. Afterwards the layer no longer exists
+     * on storage; layer objects obtained before no longer report it as archived. The records of the layer in the database are not touched (see
+     * {@link LayeredItemStore#deleteLayer(long)}).
+     *
+     * @param id the id of the layer
+     * @throws IllegalArgumentException if no layer with the given id exists
+     * @throws IllegalStateException    if the layer is the top layer, is not OPEN or CLOSED, or its staging directory is not empty
+     * @throws IOException              if the archive or the staging directory cannot be deleted
+     */
+    void deleteLayer(long id) throws IOException;
 }

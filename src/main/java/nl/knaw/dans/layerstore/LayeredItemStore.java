@@ -318,6 +318,65 @@ public class LayeredItemStore implements ItemStore {
      * @throws IOException               if an I/O error occurs while reading from the database or the layer manager
      * @throws LayerIdsMismatchException if the layer ids do not match
      */
+    /**
+     * Deletes a layer that contains no items: its archive, its staging directory (closed first, if it is OPEN) and its records in the database, in
+     * that order. Only the root directory may be left in the layer. The layer must be staged (OPEN or CLOSED): a layer is only checked for being
+     * empty on storage, and deleting an archived layer without recalling it is not supported. The top layer cannot be deleted.
+     * <p>
+     * The changes to storage take effect at once, the deletion of the records when the caller's transaction is committed. If the deletion is
+     * interrupted, repeat it: if the layer is still staged, it is deleted as before; if it no longer exists on storage, only its records are deleted.
+     * After a crash, {@link #removeRecordsOfDeletedLayers()} does the latter at startup.
+     *
+     * @param layerId the id of the layer
+     * @throws IllegalArgumentException if the layer does not exist, on storage or in the database
+     * @throws IllegalStateException    if the layer is the top layer, is not OPEN or CLOSED, or is not empty
+     * @throws IOException              if the archive or the staging directory cannot be deleted
+     */
+    public void deleteLayer(long layerId) throws IOException {
+        var records = database.getRecordsByLayerId(layerId);
+        var items = records.stream().map(ItemRecord::getPath).filter(path -> !path.isEmpty()).toList();
+        if (!items.isEmpty()) {
+            throw new IllegalStateException("Layer " + layerId + " is not empty; it contains " + items.size() + " item(s), e.g. " + items.get(0));
+        }
+        if (!layerManager.listLayerIds().contains(layerId)) {
+            if (records.isEmpty()) {
+                throw new IllegalArgumentException("No layer found with id " + layerId);
+            }
+            log.warn("Layer {} no longer exists on storage; completing its deletion by deleting its records", layerId);
+        }
+        else {
+            layerManager.deleteLayer(layerId);
+        }
+        database.deleteRecordsById(toIds(records));
+        log.info("Deleted layer {}", layerId);
+    }
+
+    /**
+     * Deletes the records of the layers that are in the database but no longer on storage, if they have no records other than the root directory.
+     * Such a layer is left behind by a {@link #deleteLayer(long) deletion} that was interrupted after the storage was changed, but before the records
+     * were deleted. To be called at startup, before {@link #checkSameLayersOnStorageAndDb()}. Other layers that are missing on storage are left
+     * alone, so that the check reports them.
+     *
+     * @return the ids of the layers whose records were deleted
+     * @throws IOException if the layers on storage cannot be listed
+     */
+    public List<Long> removeRecordsOfDeletedLayers() throws IOException {
+        var layersOnStorage = layerManager.listLayerIds();
+        var removed = new ArrayList<Long>();
+        for (var layerId : database.listLayerIds()) {
+            if (!layersOnStorage.contains(layerId)) {
+                var records = database.getRecordsByLayerId(layerId);
+                if (records.stream().allMatch(r -> r.getPath().isEmpty())) {
+                    log.warn("Layer {} is in the database, but not on storage, and has no items: its deletion was interrupted; deleting its records",
+                        layerId);
+                    database.deleteRecordsById(toIds(records));
+                    removed.add(layerId);
+                }
+            }
+        }
+        return removed;
+    }
+
     public void checkSameLayersOnStorageAndDb() throws IOException, LayerIdsMismatchException {
         var layersInDb = database.listLayerIds();
         var layersOnStorage = layerManager.listLayerIds();

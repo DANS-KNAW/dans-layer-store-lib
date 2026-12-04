@@ -123,7 +123,8 @@ The transitions between these states are as follows:
 Files and directories are written to the top layer only, but deleting removes them from every layer that contains them; otherwise an older copy would
 become visible again. `deleteDirectory` and `deleteFiles` therefore require all those layers to be OPEN, and change nothing if one of them is not. To
 remove something that is also in an older layer permanently, for example to purge an OCFL object, reopen the layers that contain it, delete it, and then
-close and archive those layers again with `overwrite = true`.
+close and archive those layers again with `overwrite = true`. A layer that ends up without items can instead be deleted with `deleteLayer`, which
+removes its archive, its staging directory and its records; it must be OPEN or CLOSED and cannot be the top layer.
 
 [OCFL]: https://ocfl.io/
 

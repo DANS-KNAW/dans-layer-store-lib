@@ -173,4 +173,9 @@ class ZipArchive implements Archive {
     public Iterator<Item> listAllItems() throws IOException {
         return new ZipArchiveItemIterator(zipFile);
     }
+
+    @Override
+    public void delete() throws IOException {
+        Files.deleteIfExists(zipFile);
+    }
 }
