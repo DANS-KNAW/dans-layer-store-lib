@@ -95,7 +95,7 @@ public class DmfTarRunner extends AbstractRunner {
     }
 
     private void checkForDmftarCacheDirectories(Path directory) {
-        var cacheDirs = directory.toFile().listFiles((file) -> file.isDirectory() && file.getName().startsWith("dmftar-cache."));
+        var cacheDirs = directory.toFile().listFiles((file) -> file.isDirectory() && file.getName().startsWith(ReservedEntries.DMFTAR_CACHE_PREFIX));
         if (cacheDirs != null && cacheDirs.length > 0) {
             throw new IllegalArgumentException(
                 "Directory to be archived contains directories prefixed with 'dmftar-cache.': " + cacheDirs[0].getAbsolutePath());
@@ -121,7 +121,8 @@ public class DmfTarRunner extends AbstractRunner {
         try {
             executor.execute(commandLine);
             // Remove any directories starting with dmtar-cache. (and their contents) in the root of the target directory
-            var cacheDirs = directory.toFile().listFiles((file) -> file.isDirectory() && file.getName().startsWith("dmftar-cache."));
+            var cacheDirs = directory.toFile()
+                .listFiles((file) -> file.isDirectory() && file.getName().startsWith(ReservedEntries.DMFTAR_CACHE_PREFIX));
             if (cacheDirs != null) {
                 for (var cacheDir : cacheDirs) {
                     log.debug("Removing dmftar cache directory: {}", cacheDir.getAbsolutePath());

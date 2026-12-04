@@ -58,7 +58,8 @@ public interface Archive {
 
     /**
      * Lists all items in the archive. The paths of the items are relative to the root of the archive. The iterator includes the root of the archive
-     * itself as a directory item with an empty path.
+     * itself as a directory item with an empty path. It may include {@link ReservedEntries reserved entries}, such as a padding file; these are not
+     * items of the item store, and {@link Layer#listAllItems()} leaves them out.
      *
      * @return an iterator over all items in the archive
      */

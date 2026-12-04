@@ -18,6 +18,7 @@ package nl.knaw.dans.layerstore;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.IteratorUtils;
 import org.apache.commons.io.FileUtils;
 
 import java.io.IOException;
@@ -238,7 +239,15 @@ class LayerImpl implements Layer {
     @Override
     public long getSizeInBytes() throws IOException {
         if (getState() == LayerState.OPEN || getState() == LayerState.CLOSED) {
-            return FileUtils.sizeOfDirectory(stagingDir.getPath().toFile());
+            var size = 0L;
+            try (var entries = Files.list(stagingDir.getPath())) {
+                for (var entry : entries.toList()) {
+                    if (!ReservedEntries.isReserved(entry.getFileName().toString())) {
+                        size += FileUtils.sizeOf(entry.toFile());
+                    }
+                }
+            }
+            return size;
         }
         else {
             // TODO: replace with implementation that reads total size from database?
@@ -260,11 +269,7 @@ class LayerImpl implements Layer {
     // Cannot be reliably called during archiving, because the layer might be closed just after the check
     @Override
     public Iterator<Item> listAllItems() throws IOException {
-        if (getState() == LayerState.ARCHIVED) {
-            return archive.listAllItems();
-        }
-        else {
-            return new DirectoryTreeItemIterator(stagingDir.getPath());
-        }
+        var items = getState() == LayerState.ARCHIVED ? archive.listAllItems() : new DirectoryTreeItemIterator(stagingDir.getPath());
+        return IteratorUtils.filteredIterator(items, item -> !ReservedEntries.isReserved(item.getPath()));
     }
 }

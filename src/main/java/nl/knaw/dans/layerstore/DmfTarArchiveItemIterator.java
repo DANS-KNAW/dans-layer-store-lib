@@ -40,7 +40,7 @@ class DmfTarArchiveItemIterator implements Iterator<Item> {
     public boolean hasNext() {
         while (nextItem == null && entries.hasNext()) {
             var path = getPathFromEntry(entries.next());
-            if (!isDmftarCacheEntry(path)) {
+            if (!ReservedEntries.isReserved(path)) {
                 nextItem = new Item(removeTrailingSlash(path), path.endsWith("/") || path.isEmpty() ? Item.Type.Directory : Item.Type.File);
             }
         }
@@ -55,10 +55,6 @@ class DmfTarArchiveItemIterator implements Iterator<Item> {
         var item = nextItem;
         nextItem = null;
         return item;
-    }
-
-    private boolean isDmftarCacheEntry(String entry) {
-        return entry.startsWith("dmftar-cache.");
     }
 
     private String removeTrailingSlash(String path) {

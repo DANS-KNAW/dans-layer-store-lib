@@ -391,6 +391,7 @@ public class LayeredItemStore implements ItemStore {
 
     @Override
     public void writeFile(String path, InputStream content) throws IOException {
+        checkNotReserved(path);
         log.debug("Checking that the directory to write to exists in the item store");
         Path parentPath = Path.of(path).getParent();
         if (parentPath != null) {
@@ -446,6 +447,7 @@ public class LayeredItemStore implements ItemStore {
 
     @Override
     public void moveDirectoryInto(Path source, String destination) throws IOException {
+        checkNotReserved(destination);
         var parent = Path.of(destination).getParent();
         if (database.existsPathLike(destination)) {
             throw new IllegalArgumentException("Destination already exists: " + destination);
@@ -487,6 +489,15 @@ public class LayeredItemStore implements ItemStore {
         }
     }
 
+    /*
+     * The reserved entries in the root of a layer are not items (see ReservedEntries), so they cannot be written. Checked before anything is changed.
+     */
+    private static void checkNotReserved(String path) {
+        if (path != null && ReservedEntries.isReserved(Path.of(path).normalize().toString())) {
+            throw new IllegalArgumentException("Path is reserved and cannot be written to: " + path);
+        }
+    }
+
     private Item.Type getItemType(Path path) {
         Item.Type type;
         if (Files.isDirectory(path)) {
@@ -503,6 +514,7 @@ public class LayeredItemStore implements ItemStore {
 
     @Override
     public void moveDirectoryInternal(String source, String destination) throws IOException {
+        checkNotReserved(destination);
         checkAllSourceFilesOnlyInTopLayer(source, "moveDirectoryInternal");
         layerManager.getTopLayer().moveDirectoryInternal(source, destination);
         // Update listing records for all files in the moved directory
@@ -663,6 +675,7 @@ public class LayeredItemStore implements ItemStore {
 
     @Override
     public void createDirectories(String path) throws IOException {
+        checkNotReserved(path);
         layerManager.getTopLayer().createDirectories(path);
         database.addDirectory(layerManager.getTopLayer().getId(), path);
     }

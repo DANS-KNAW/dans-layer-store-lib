@@ -24,7 +24,9 @@ import java.nio.file.Path;
 import java.util.Iterator;
 
 /**
- * Implementation of {@link Archive} that uses the dmftar command line tool to create and read DMF TAR archives.
+ * Implementation of {@link Archive} that uses the dmftar command line tool to create and read DMF TAR archives. It does not pad small archives to a
+ * minimal size (see {@link ReservedEntries#PADDING_FILE}); an application that needs padding implements it in its own {@link Archive}, and can use
+ * this class for reading, as it skips the padding file when listing the items.
  */
 class DmfTarArchive implements Archive {
     private final DmfTarRunner dmfTarRunner;

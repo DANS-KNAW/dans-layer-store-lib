@@ -29,7 +29,7 @@ public class DmfTarArchiveItemIteratorTest {
     private final DmfTarRunner dmfTarRunnerMock = Mockito.mock(DmfTarRunner.class);
 
     @Test
-    public void should_strip_everything_before_dot_slash_from_paths_and_remove_dmftar_cache_entries() {
+    public void should_strip_everything_before_dot_slash_from_paths_and_remove_reserved_entries() {
         Mockito.when(dmfTarRunnerMock.listFiles(any())).thenReturn(
             Arrays.stream("""
                 drwxrwxr-x janm/janm         0 2025-09-05 14:12 ./
@@ -40,6 +40,7 @@ public class DmfTarArchiveItemIteratorTest {
                 drwxrwxr-x janm/janm         0 2025-09-05 14:12 ./dmftar-cache.28581/1757074305443.dmftar/
                 drwxr-x--- janm/janm         0 2025-09-05 14:12 ./dmftar-cache.28581/1757074305443.dmftar/0000/
                 -rw-rw-r-- janm/janm     52488 2025-07-14 11:25 ./loro.jpeg
+                -rw-rw-r-- janm/janm  1000000 2025-07-14 11:25 ./__PADDING__
                 -rw-rw-r-- janm/janm    846800 2025-07-14 11:25 ./space-galaxy.jpg
                 -rw-rw-r-- janm/janm    516658 2025-07-14 11:25 ./space-galaxy-1401467040F0s.jpg
                 """.split("\n")).iterator());

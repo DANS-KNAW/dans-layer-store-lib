@@ -115,6 +115,18 @@ Since layer state lives only on storage, these checks never need to reconcile la
 Known limitation: file system changes and database updates in `LayeredItemStore` are not transactional (see the TODO in `writeFile`). A failed database update
 after a successful file write leaves a discrepancy that the consistency checks will report.
 
+## Reserved entries
+
+A few names in the root of a layer are reserved: they are not items of the item store (`ReservedEntries`):
+
+* `__PADDING__`: a file that an archive implementation may add to an archive, to pad it to the minimal size of the storage that holds it (e.g., tape).
+  The library's own archive implementations do not add it; an application can, in its own `Archive`.
+* Directories starting with `dmftar-cache.`: temporary directories created by `dmftar`.
+
+A reserved entry has no record in the database, `Layer.listAllItems()` leaves it out (whether the layer is staged or archived), `Layer.getSizeInBytes()` does
+not count it, and the item store refuses to create one (`IllegalArgumentException`). So a layer contains exactly the items that the database records for it,
+apart from the reserved entries, and the consistency checks ignore them. The same names further down the tree are ordinary items.
+
 ## Archiving
 
 * Archive formats are pluggable through `ArchiveProvider`/`Archive`. Implementations: ZIP, TAR and DMF-TAR (the latter runs `dmftar` locally or over SSH via the

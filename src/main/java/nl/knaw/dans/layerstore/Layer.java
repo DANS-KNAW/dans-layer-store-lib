@@ -156,7 +156,8 @@ interface Layer {
     void moveDirectoryInternal(String source, String destination) throws IOException;
 
     /**
-     * Returns the size of the layer in bytes. If the layer is archived, this may take a long time, especially when the archive is stored on tape.
+     * Returns the size of the layer in bytes: the total size of its files, leaving out the {@link ReservedEntries reserved entries}. If the layer is
+     * archived, this may take a long time, especially when the archive is stored on tape.
      *
      * @return the size of the layer in bytes
      * @throws IOException if the size cannot be determined
@@ -164,7 +165,8 @@ interface Layer {
     long getSizeInBytes() throws IOException;
 
     /**
-     * Lists the items in this layer.
+     * Lists the items in this layer, from its staging directory or, if it is archived, from its archive. The {@link ReservedEntries reserved entries}
+     * are left out, so that the items correspond one-to-one with the records of the layer in the database.
      *
      * @return the items in this layer
      * @throws IOException if the items cannot be listed
