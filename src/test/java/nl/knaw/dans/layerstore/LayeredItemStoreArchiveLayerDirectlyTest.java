@@ -34,14 +34,15 @@ public class LayeredItemStoreArchiveLayerDirectlyTest extends AbstractLayerDatab
         var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot), countingArchiver, true);
         var layeredItemStore = new LayeredItemStore(db, layerManager);
         var layerId = layeredItemStore.newTopLayer();
-        assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.OPEN);
-        layeredItemStore.closeLayer(layerId);
+        layeredItemStore.newTopLayer();
+        // The old top layer is CLOSED; its archiving was handed to the counting archiver, which does nothing
+        assertThat(archiverCalls).hasValue(1);
         assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.CLOSED);
         assertThat(layeredItemStore.isLayerArchived(layerId)).isFalse();
 
         layeredItemStore.archiveLayerDirectly(layerId, false);
 
-        assertThat(archiverCalls).hasValue(0);
+        assertThat(archiverCalls).hasValue(1);
         assertThat(layeredItemStore.isLayerArchived(layerId)).isTrue();
         assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.ARCHIVED);
     }
@@ -57,10 +58,12 @@ public class LayeredItemStoreArchiveLayerDirectlyTest extends AbstractLayerDatab
     @Test
     public void should_not_overwrite_existing_archive_when_overwrite_is_false() throws Exception {
         createArchiveRoot();
-        var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot), null, true);
+        // An archiver that does nothing, so that the old top layer stays CLOSED
+        var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot), (id, overwrite) -> {
+        }, true);
         var layeredItemStore = new LayeredItemStore(db, layerManager);
         var layerId = layeredItemStore.newTopLayer();
-        layeredItemStore.closeLayer(layerId);
+        layeredItemStore.newTopLayer();
         var existingArchive = archiveRoot.resolve(layerId + ".zip");
         writeArchiveFile(layerId + ".zip", "existing");
 
@@ -68,5 +71,49 @@ public class LayeredItemStoreArchiveLayerDirectlyTest extends AbstractLayerDatab
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("already archived");
         assertThat(existingArchive).hasContent("existing");
+    }
+
+    @Test
+    public void should_refuse_to_close_the_top_layer() throws Exception {
+        createArchiveRoot();
+        var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot), null, true);
+        var layeredItemStore = new LayeredItemStore(db, layerManager);
+        var layerId = layeredItemStore.newTopLayer();
+
+        assertThatThrownBy(() -> layeredItemStore.closeLayer(layerId))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Layer " + layerId + " is the top layer, which cannot be closed; create a new top layer instead");
+        assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.OPEN);
+    }
+
+    @Test
+    public void should_refuse_to_archive_the_top_layer() throws Exception {
+        createArchiveRoot();
+        var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot), null, true);
+        var layeredItemStore = new LayeredItemStore(db, layerManager);
+        var layerId = layeredItemStore.newTopLayer();
+
+        assertThatThrownBy(() -> layeredItemStore.archiveLayer(layerId, false))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("is the top layer, which cannot be archived");
+        assertThatThrownBy(() -> layeredItemStore.archiveLayerDirectly(layerId, true))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("is the top layer, which cannot be archived");
+        assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.OPEN);
+    }
+
+    @Test
+    public void should_close_a_reopened_layer_that_is_not_the_top_layer() throws Exception {
+        createArchiveRoot();
+        var layerManager = new LayerManagerImpl(stagingRoot, new ZipArchiveProvider(archiveRoot), null, true);
+        var layeredItemStore = new LayeredItemStore(db, layerManager);
+        var layerId = layeredItemStore.newTopLayer();
+        layeredItemStore.newTopLayer();
+        layeredItemStore.reopenLayer(layerId);
+        assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.OPEN);
+
+        layeredItemStore.closeLayer(layerId);
+
+        assertThat(layeredItemStore.getLayerState(layerId)).isEqualTo(LayerState.CLOSED);
     }
 }
