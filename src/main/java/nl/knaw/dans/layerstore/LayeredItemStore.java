@@ -140,7 +140,7 @@ public class LayeredItemStore implements ItemStore {
      * @param layerId   the id of the layer to archive
      * @param overwrite whether to overwrite an existing archive
      * @throws IllegalArgumentException if no layer with the specified id exists
-     * @throws IllegalStateException    if the layer is already archived or not in the CLOSED state
+     * @throws IllegalStateException    if the layer is the top layer, is already archived or is not in the CLOSED state
      */
     public void archiveLayer(long layerId, boolean overwrite) {
         layerManager.archive(layerId, overwrite);
@@ -153,7 +153,7 @@ public class LayeredItemStore implements ItemStore {
      * @param layerId   the id of the layer to archive
      * @param overwrite whether to overwrite an existing archive
      * @throws IllegalArgumentException if no layer with the specified id exists
-     * @throws IllegalStateException    if the layer is already archived or not in the CLOSED state
+     * @throws IllegalStateException    if the layer is the top layer, is already archived or is not in the CLOSED state
      */
     public void archiveLayerDirectly(long layerId, boolean overwrite) {
         layerManager.archiveDirectly(layerId, overwrite);
@@ -269,12 +269,18 @@ public class LayeredItemStore implements ItemStore {
     }
 
     /**
-     * Closes the layer with the given id.
+     * Closes the layer with the given id, which must be OPEN. Use it to close a reopened layer before archiving it again. The top layer cannot be
+     * closed: it is always OPEN, and it is closed and archived only by {@link #newTopLayer()}, which replaces it with a new top layer.
      *
      * @param id the layer id
-     * @throws IOException if an I/O error occurs
+     * @throws IllegalArgumentException if no layer with the specified id exists
+     * @throws IllegalStateException    if the layer is the top layer or is not OPEN
+     * @throws IOException              if an I/O error occurs
      */
     public void closeLayer(long id) throws IOException {
+        if (Long.valueOf(id).equals(layerManager.getTopLayerId())) {
+            throw new IllegalStateException("Layer " + id + " is the top layer, which cannot be closed; create a new top layer instead");
+        }
         layerManager.getLayer(id).close();
     }
 

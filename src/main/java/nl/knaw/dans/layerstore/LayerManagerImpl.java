@@ -144,6 +144,7 @@ class LayerManagerImpl implements LayerManager {
 
     @Override
     public void archive(long layerId, boolean overwrite) {
+        failIfTopLayer(layerId, "archived");
         /*
          * N.B. for DmfTarArchiveProvider we need to check the existence here, instead of relying on DmfTarArchive.archive to do that. The reason is that the "archived" property of DmfTarArchive is
          * set to false when creating a new top layer. In cases where the archive file somehow exists anyway, this will not be detected by DmfTarArchive.archive, and the existing archive file will be
@@ -155,8 +156,20 @@ class LayerManagerImpl implements LayerManager {
 
     @Override
     public void archiveDirectly(long layerId, boolean overwrite) {
+        failIfTopLayer(layerId, "archived");
         failIfArchiveExists(layerId, overwrite);
         getLayer(layerId).archive(overwrite);
+    }
+
+    /*
+     * The top layer is archived only by newTopLayer, which replaces it first. Archiving it otherwise would leave the store without an open top layer, and at the next start the staged layer with
+     * the highest id, which may be a reopened older layer, would become the top layer.
+     */
+    private void failIfTopLayer(long layerId, String operation) {
+        if (topLayer != null && layerId == topLayer.getId()) {
+            throw new IllegalStateException(
+                "Layer " + layerId + " is the top layer, which cannot be " + operation + "; create a new top layer instead");
+        }
     }
 
     private void failIfArchiveExists(long layerId, boolean overwrite) {

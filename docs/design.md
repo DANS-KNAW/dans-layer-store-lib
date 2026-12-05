@@ -63,6 +63,9 @@ Consequences for implementers:
 
 * A layer ID is a Unix timestamp in milliseconds; the IDs define the stacking order. The layer with the highest ID is the top layer. Only the top layer is
   written to by normal operations. `newTopLayer()` waits a few milliseconds to avoid ID collisions, then closes and archives the previous top layer.
+  It sets the new top layer before it archives the previous one, because `LayeredItemStore.closeLayer`, `LayerManagerImpl.archive` and `archiveDirectly`
+  refuse the current top layer. Otherwise the store could be left without an open top layer, and at the next start the staged layer with the highest ID
+  (possibly a reopened older layer) would become the top layer.
 * The staging directory name encodes the staging state: `<id>` (open), `<id>.closed` (closed), `<id>.partial` (being unarchived for a `reopen`, not yet usable)
   and `<id>.deleting` (removal in progress; leftovers are removed on start-up because the layer was archived, or deleted, before deletion started).
 * Existence checks on the possible names of a staging directory are not atomic, so a concurrent rename can make it look as if there are two directories, or

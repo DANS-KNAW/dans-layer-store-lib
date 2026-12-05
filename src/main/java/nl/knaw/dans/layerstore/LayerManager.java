@@ -69,7 +69,7 @@ interface LayerManager {
      * @param layerId   the id of the layer to archive
      * @param overwrite whether to overwrite an existing archive file
      * @throws IllegalArgumentException if no layer with the given id exists
-     * @throws IllegalStateException    if the layer is already archived or not in the CLOSED state
+     * @throws IllegalStateException    if the layer is the top layer, is already archived or is not in the CLOSED state
      */
     void archive(long layerId, boolean overwrite);
 
@@ -80,7 +80,7 @@ interface LayerManager {
      * @param layerId   the id of the layer to archive
      * @param overwrite whether to overwrite an existing archive file
      * @throws IllegalArgumentException if no layer with the given id exists
-     * @throws IllegalStateException    if the layer is already archived (and overwrite is false) or not in the CLOSED state
+     * @throws IllegalStateException    if the layer is the top layer, is already archived (and overwrite is false) or is not in the CLOSED state
      */
     void archiveDirectly(long layerId, boolean overwrite);
 

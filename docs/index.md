@@ -108,11 +108,12 @@ A layer is always in one of three states:
 The transitions between these states are as follows:
 
 * **close** (transition: OPEN -> CLOSED). This is an instantaneous operation. The files are still staged on fast storage after closing, but the layer can no
-  longer be changed.
+  longer be changed. The top layer cannot be closed by a client: it is closed only by `newTopLayer`, which replaces it with a new top layer and then
+  archives it. A closed top layer would make every write fail, and archiving it would leave the store without an open top layer.
 * **archive** (transition: CLOSED -> ARCHIVED). This is potentially a slow operation, as it involves writing the layer to an archive file and deleting the
   staged files. The archive transition takes a boolean argument, `overwrite`, which determines whether to overwrite an existing archive file if it exists. If
   `overwrite` is   `false`, an error is thrown if the archive file already exists. If it is true, the existing archive is only deleted after the new archive is
-  fully written.
+  fully written. Like closing, archiving the top layer is refused; the previous top layer is archived by `newTopLayer`.
 * **reopen** (transition: ARCHIVED or CLOSED -> OPEN). This is potentially a slow operation, as it involves reading the archive file and staging the files to
   fast storage again. The archive is **not** deleted after reopening. If the open layer is subsequently edited, closed and archived again, the client should
   pass `overwrite= true` to make sure the updates are reflected in the archive file. It is also possible to reopen a CLOSED layer, which is a fast operation
