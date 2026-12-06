@@ -89,4 +89,25 @@ public interface Archive {
     default boolean isRecalled() {
         return true;
     }
+
+    /**
+     * Extracts the files listed in a {@link PathList} from the archive. Each file is written to the same path under <code>targetDir</code>; parent
+     * directories are created and existing files are replaced. Only files may be listed, not directories. For an archive that must be recalled first,
+     * call {@link #requestRecall()} and wait until {@link #isRecalled()} returns true; otherwise this method may block until the archive is
+     * available.
+     * <p>
+     * The default implementation reads the files one-by-one with {@link #readFile(String)} and ignores <code>workDir</code>. An implementation can
+     * override it to extract all files in one pass, for example after downloading the archive to <code>workDir</code>. An implementation must remove
+     * what it created in <code>workDir</code> before returning, also when it fails, and must stop when the thread is interrupted.
+     *
+     * @param pathList  the file that lists the paths of the files to extract, relative to the root of the archive
+     * @param targetDir the directory to extract the files into; it must exist
+     * @param workDir   an existing directory the implementation may use for temporary files
+     * @throws IOException              if a listed file is not in the archive or cannot be extracted; files extracted before may remain
+     * @throws InterruptedException     if the thread is interrupted; files extracted before may remain
+     * @throws IllegalArgumentException if a listed path is absolute or points outside <code>targetDir</code>
+     */
+    default void extractFiles(Path pathList, Path targetDir, Path workDir) throws IOException, InterruptedException {
+        ListedFilesCopier.copy(pathList, targetDir, this::readFile);
+    }
 }
