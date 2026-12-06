@@ -30,8 +30,9 @@ import static org.apache.commons.io.IOUtils.toInputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Tests {@link LayeredItemStore#streamLatestItemLocations(long, String)} together with {@link LayeredItemStore#extractFiles(long, Path, Path, Path)}:
- * reconstructing (part of) the store as it was up to a given layer.
+ * Tests {@link LayeredItemStore#streamLatestItemLocations(long, String)} together with
+ * {@link LayeredItemStore#extractFiles(long, Path, Path, Path, ExtractionListener)}: reconstructing (part of) the store as it was up to a given
+ * layer.
  */
 public class LayeredItemStoreExtractFilesTest extends AbstractLayerDatabaseTest {
     private LayeredItemStore store;
@@ -86,7 +87,7 @@ public class LayeredItemStoreExtractFilesTest extends AbstractLayerDatabaseTest 
         for (Map.Entry<Long, List<String>> entry : filesPerLayer.entrySet()) {
             var pathList = workDir.resolve(entry.getKey() + ".paths");
             PathList.write(pathList, entry.getValue());
-            store.extractFiles(entry.getKey(), pathList, target, workDir);
+            store.extractFiles(entry.getKey(), pathList, target, workDir, ExtractionListener.NONE);
             Files.delete(pathList);
         }
     }

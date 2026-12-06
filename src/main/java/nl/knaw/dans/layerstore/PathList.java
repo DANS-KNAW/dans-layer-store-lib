@@ -30,9 +30,9 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
- * The format of a file that lists paths, as used by {@link Archive#extractFiles(Path, Path, Path)}: UTF-8, each path followed by a NUL character. NUL
- * is the only character that cannot occur in a path, so that paths with line breaks are listed correctly as well. The paths are relative to the root
- * of the store, without a leading slash or "./".
+ * The format of a file that lists paths, as used by {@link Archive#extractFiles(Path, Path, Path, ExtractionListener)}: UTF-8, each path followed by
+ * a NUL character. NUL is the only character that cannot occur in a path, so that paths with line breaks are listed correctly as well. The paths are
+ * relative to the root of the store, without a leading slash or "./".
  */
 public final class PathList {
     /**

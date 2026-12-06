@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests the default implementation of {@link Archive#extractFiles(Path, Path, Path)}, with a {@link TarArchive}.
+ * Tests the default implementation of {@link Archive#extractFiles(Path, Path, Path, ExtractionListener)}, with a {@link TarArchive}.
  */
 public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
     private Archive archive;
@@ -63,7 +64,7 @@ public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
         PathList.write(pathList,
             List.of("0=ocfl_1.1", "ab/obj/inventory.json", "ab/obj/v1/content/dir with space/fïle.txt", "ab/obj/v1/content/new\nline.txt"));
 
-        archive.extractFiles(pathList, target, workDir);
+        archive.extractFiles(pathList, target, workDir, ExtractionListener.NONE);
 
         assertThat(target.resolve("0=ocfl_1.1")).hasContent("ocfl_object_1.1");
         assertThat(target.resolve("ab/obj/inventory.json")).hasContent("inventory");
@@ -74,12 +75,34 @@ public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
     }
 
     @Test
+    public void should_tell_the_listener_that_it_extracts_before_writing_the_first_file_and_not_that_it_downloads() throws Exception {
+        PathList.write(pathList, List.of("ab/obj/inventory.json"));
+        var steps = new ArrayList<String>();
+        var listener = new ExtractionListener() {
+
+            @Override
+            public void downloading() {
+                steps.add("downloading");
+            }
+
+            @Override
+            public void extracting() {
+                steps.add("extracting, file written: " + Files.exists(target.resolve("ab/obj/inventory.json")));
+            }
+        };
+
+        archive.extractFiles(pathList, target, workDir, listener);
+
+        assertThat(steps).containsExactly("extracting, file written: false");
+    }
+
+    @Test
     public void should_replace_existing_files() throws Exception {
         Files.createDirectories(target.resolve("ab/obj"));
         Files.writeString(target.resolve("ab/obj/inventory.json"), "older inventory");
         PathList.write(pathList, List.of("ab/obj/inventory.json"));
 
-        archive.extractFiles(pathList, target, workDir);
+        archive.extractFiles(pathList, target, workDir, ExtractionListener.NONE);
 
         assertThat(target.resolve("ab/obj/inventory.json")).hasContent("inventory");
     }
@@ -88,7 +111,7 @@ public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
     public void should_fail_on_a_file_that_is_not_in_the_archive() throws Exception {
         PathList.write(pathList, List.of("0=ocfl_1.1", "ab/obj/missing.txt"));
 
-        assertThatThrownBy(() -> archive.extractFiles(pathList, target, workDir))
+        assertThatThrownBy(() -> archive.extractFiles(pathList, target, workDir, ExtractionListener.NONE))
             .isInstanceOf(IOException.class)
             .hasMessageContaining("ab/obj/missing.txt");
         // Files extracted before the failure remain
@@ -100,7 +123,7 @@ public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
         PathList.write(pathList, List.of("../outside"));
 
         assertThatIllegalArgumentException()
-            .isThrownBy(() -> archive.extractFiles(pathList, target, workDir))
+            .isThrownBy(() -> archive.extractFiles(pathList, target, workDir, ExtractionListener.NONE))
             .withMessageContaining("../outside");
         assertThat(testDir.resolve("outside")).doesNotExist();
     }
@@ -109,7 +132,7 @@ public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
     public void should_refuse_absolute_paths() throws Exception {
         PathList.write(pathList, List.of(testDir.toAbsolutePath().resolve("absolute").toString()));
 
-        assertThatIllegalArgumentException().isThrownBy(() -> archive.extractFiles(pathList, target, workDir));
+        assertThatIllegalArgumentException().isThrownBy(() -> archive.extractFiles(pathList, target, workDir, ExtractionListener.NONE));
     }
 
     @Test
@@ -117,7 +140,7 @@ public class ArchiveExtractFilesTest extends AbstractTestWithTestDir {
         PathList.write(pathList, List.of("0=ocfl_1.1"));
         Thread.currentThread().interrupt();
 
-        assertThatThrownBy(() -> archive.extractFiles(pathList, target, workDir))
+        assertThatThrownBy(() -> archive.extractFiles(pathList, target, workDir, ExtractionListener.NONE))
             .isInstanceOf(InterruptedException.class);
         assertThat(target.resolve("0=ocfl_1.1")).doesNotExist();
     }

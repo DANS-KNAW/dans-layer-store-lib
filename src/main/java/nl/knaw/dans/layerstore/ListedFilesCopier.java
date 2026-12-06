@@ -24,7 +24,7 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * Copies the files listed in a {@link PathList} one by one from a source to a target directory. This is the generic implementation of
- * {@link Archive#extractFiles(Path, Path, Path)} and {@link Layer#extractFiles(Path, Path, Path)}.
+ * {@link Archive#extractFiles(Path, Path, Path, ExtractionListener)} and {@link Layer#extractFiles(Path, Path, Path, ExtractionListener)}.
  */
 final class ListedFilesCopier {
 

@@ -103,11 +103,13 @@ public interface Archive {
      * @param pathList  the file that lists the paths of the files to extract, relative to the root of the archive
      * @param targetDir the directory to extract the files into; it must exist
      * @param workDir   an existing directory the implementation may use for temporary files
+     * @param listener  is told which step the extraction has reached; the default implementation only calls {@link ExtractionListener#extracting()}
      * @throws IOException              if a listed file is not in the archive or cannot be extracted; files extracted before may remain
      * @throws InterruptedException     if the thread is interrupted; files extracted before may remain
      * @throws IllegalArgumentException if a listed path is absolute or points outside <code>targetDir</code>
      */
-    default void extractFiles(Path pathList, Path targetDir, Path workDir) throws IOException, InterruptedException {
+    default void extractFiles(Path pathList, Path targetDir, Path workDir, ExtractionListener listener) throws IOException, InterruptedException {
+        listener.extracting();
         ListedFilesCopier.copy(pathList, targetDir, this::readFile);
     }
 }

@@ -302,19 +302,22 @@ public class LayeredItemStore implements ItemStore {
      * <p>
      * Unlike {@link #readFile(String)}, this reads from archives regardless of {@link #isAllowReadingContentFromArchives()}: it is an explicit bulk
      * operation meant for archived layers. The caller must ensure that the layer does not change state meanwhile (see
-     * {@link Layer#extractFiles(Path, Path, Path)}).
+     * {@link Layer#extractFiles(Path, Path, Path, ExtractionListener)}).
      *
      * @param layerId   the id of the layer
      * @param pathList  the file that lists the paths of the files, relative to the root of the store
      * @param targetDir the directory to extract the files into; it must exist
      * @param workDir   an existing directory that may be used for temporary files
+     * @param listener  is told which step the extraction has reached, e.g. that the archive is being downloaded; use {@link ExtractionListener#NONE}
+     *                  if that does not matter
      * @throws IllegalArgumentException if no layer with the specified id exists, or a listed path is absolute or points outside
      *                                  <code>targetDir</code>
      * @throws IOException              if a listed file is not in the layer or cannot be extracted; files extracted before may remain
      * @throws InterruptedException     if the thread is interrupted; files extracted before may remain
      */
-    public void extractFiles(long layerId, Path pathList, Path targetDir, Path workDir) throws IOException, InterruptedException {
-        layerManager.getLayer(layerId).extractFiles(pathList, targetDir, workDir);
+    public void extractFiles(long layerId, Path pathList, Path targetDir, Path workDir, ExtractionListener listener)
+        throws IOException, InterruptedException {
+        layerManager.getLayer(layerId).extractFiles(pathList, targetDir, workDir, listener);
     }
 
     /**
