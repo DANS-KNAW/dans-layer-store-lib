@@ -156,4 +156,29 @@ public interface LayerDatabase {
      */
     List<ItemRecord> getRecordsByLayerId(long layerId);
 
+    /**
+     * Returns, for the given path and everything below it, where the version that counts up to and including the given layer is stored: per path, the
+     * record in the newest layer with an id not greater than <code>upToLayerId</code>. Records in newer layers are ignored, so that the result
+     * describes the store as it was when the layer after <code>upToLayerId</code> was created. Paths that only exist in newer layers are not
+     * included. {@link ReservedEntries Reserved entries} have no records, so they are never included.
+     * <p>
+     * The result is streamed and carries no content, so that it can be used for the whole store. It must be consumed within the transaction in which
+     * it was created, and the caller must close it.
+     *
+     * @param upToLayerId the id of the newest layer to take into account
+     * @param path        the path relative to the root of the storage, which is included itself; the empty path selects every item except the root
+     * @return the locations, ordered by layer id and then by path
+     */
+    Stream<ItemLocation> streamLatestItemLocations(long upToLayerId, String path);
+
+    /**
+     * Returns, for the items directly in a directory, where the version that counts up to and including the given layer is stored, in the same way as
+     * {@link #streamLatestItemLocations(long, String)}. The directory itself is not included.
+     *
+     * @param upToLayerId   the id of the newest layer to take into account
+     * @param directoryPath the path of the directory relative to the root of the storage; the empty path is the root
+     * @return the locations, ordered by path
+     */
+    List<ItemLocation> getLatestItemLocationsInDirectory(long upToLayerId, String directoryPath);
+
 }

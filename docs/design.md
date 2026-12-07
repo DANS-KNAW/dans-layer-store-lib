@@ -88,6 +88,16 @@ Consequences for implementers:
 
 * Materializing the store means copying layers from oldest to newest; newer files overwrite older ones. Within `LayeredItemStore` this is implemented by the
   database: the first of `getRecordsByPath(path)` is the latest version, and its `layerId` tells which layer to read from.
+* Part of the store can be materialized as it was up to a given layer, without reopening layers. `streamLatestItemLocations(upToLayerId, path)` returns, per
+  path under `path`, the record in the newest layer that is not newer than `upToLayerId` (records of older layers are kept when a file is written again, so
+  this is the earlier state); it streams locations without content, ordered by layer, so that it can cover the whole store. The client writes the files of each
+  layer to a `PathList` (paths separated by NUL characters, so that paths with line breaks work) and calls
+  `extractFiles(layerId, pathList, targetDir, workDir, listener)` per layer; the order of the layers does not matter, because each path is taken from one
+  layer only. `Archive.extractFiles` reads the files one-by-one by default; an implementation can override it to extract them in one pass (e.g. after
+  downloading the archive to `workDir`). The `ExtractionListener` is told when the archive is being downloaded (only by archives that download first) and
+  when the files are being extracted, so that a client can show which step a long extraction is in. `extractFiles` reads from archives
+  regardless of `allowReadingContentFromArchives`. A state can only be reconstructed at layer boundaries: up to a layer means as it was when the next layer
+  was created.
 * Writes go to the top layer only. Operations that must change files existing only in older layers (e.g. `moveDirectoryInternal`) fail if the source files are
   not all in the top layer (`checkAllSourceFilesOnlyInTopLayer`).
 * Deletes (`deleteDirectory`, `deleteFiles`) are the exception: they remove a path from every layer that contains it, because otherwise an older copy would

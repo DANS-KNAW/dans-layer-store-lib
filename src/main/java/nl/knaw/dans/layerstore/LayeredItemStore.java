@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * An implementation of {@link ItemStore} that organizes files and directories ({@link Item}s) in an ordered stack of {@link Layer}s. Layers are
@@ -266,6 +267,57 @@ public class LayeredItemStore implements ItemStore {
      */
     public boolean isLayerRecalled(long layerId) {
         return layerManager.getLayer(layerId).isRecalled();
+    }
+
+    /**
+     * Returns, for the given path and everything below it, where the version that counts up to and including the given layer is stored: per path, the
+     * record in the newest layer with an id not greater than <code>upToLayerId</code>. Newer layers are ignored, so that the result is the store as
+     * it was when the layer after <code>upToLayerId</code> was created. See {@link LayerDatabase#streamLatestItemLocations(long, String)}.
+     *
+     * @param upToLayerId the id of the newest layer to take into account
+     * @param path        the path relative to the root of the store; the empty path selects the whole store
+     * @return the locations, ordered by layer id and then by path; the caller must close the stream
+     */
+    public Stream<ItemLocation> streamLatestItemLocations(long upToLayerId, String path) {
+        return database.streamLatestItemLocations(upToLayerId, path);
+    }
+
+    /**
+     * Returns, for the items directly in a directory, where the version that counts up to and including the given layer is stored. See
+     * {@link LayerDatabase#getLatestItemLocationsInDirectory(long, String)}.
+     *
+     * @param upToLayerId   the id of the newest layer to take into account
+     * @param directoryPath the path of the directory relative to the root of the store; the empty path is the root
+     * @return the locations, ordered by path
+     */
+    public List<ItemLocation> getLatestItemLocationsInDirectory(long upToLayerId, String directoryPath) {
+        return database.getLatestItemLocationsInDirectory(upToLayerId, directoryPath);
+    }
+
+    /**
+     * Extracts the files listed in a {@link PathList} from the layer with the specified id, to the same paths under <code>targetDir</code>. List only
+     * files whose version that counts is in this layer, as returned by {@link #streamLatestItemLocations(long, String)}. For an ARCHIVED layer whose
+     * archive must be recalled first, call {@link #requestLayerRecall(long)} and wait until {@link #isLayerRecalled(long)} returns true; otherwise
+     * this method may block until the archive is available.
+     * <p>
+     * Unlike {@link #readFile(String)}, this reads from archives regardless of {@link #isAllowReadingContentFromArchives()}: it is an explicit bulk
+     * operation meant for archived layers. The caller must ensure that the layer does not change state meanwhile (see
+     * {@link Layer#extractFiles(Path, Path, Path, ExtractionListener)}).
+     *
+     * @param layerId   the id of the layer
+     * @param pathList  the file that lists the paths of the files, relative to the root of the store
+     * @param targetDir the directory to extract the files into; it must exist
+     * @param workDir   an existing directory that may be used for temporary files
+     * @param listener  is told which step the extraction has reached, e.g. that the archive is being downloaded; use {@link ExtractionListener#NONE}
+     *                  if that does not matter
+     * @throws IllegalArgumentException if no layer with the specified id exists, or a listed path is absolute or points outside
+     *                                  <code>targetDir</code>
+     * @throws IOException              if a listed file is not in the layer or cannot be extracted; files extracted before may remain
+     * @throws InterruptedException     if the thread is interrupted; files extracted before may remain
+     */
+    public void extractFiles(long layerId, Path pathList, Path targetDir, Path workDir, ExtractionListener listener)
+        throws IOException, InterruptedException {
+        layerManager.getLayer(layerId).extractFiles(pathList, targetDir, workDir, listener);
     }
 
     /**
@@ -762,8 +814,8 @@ public class LayeredItemStore implements ItemStore {
                 Files.createDirectories(destination.resolve(item.getPath()));
             }
             else {
-                try (OutputStream os = Files.newOutputStream(destination.resolve(item.getPath()))) {
-                    IOUtils.copy(readFile(item.getPath()), os);
+                try (InputStream is = readFile(item.getPath()); OutputStream os = Files.newOutputStream(destination.resolve(item.getPath()))) {
+                    IOUtils.copy(is, os);
                 }
             }
         }

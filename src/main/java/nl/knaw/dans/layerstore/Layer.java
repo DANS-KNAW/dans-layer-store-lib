@@ -120,6 +120,22 @@ interface Layer {
     InputStream readFile(String path) throws IOException;
 
     /**
+     * Extracts the files listed in a {@link PathList} from this layer to the same paths under <code>targetDir</code>: from the archive if the layer
+     * is ARCHIVED (see {@link Archive#extractFiles(Path, Path, Path, ExtractionListener)}), otherwise from the staging directory. Only files may be
+     * listed. The caller must ensure that the layer does not change state meanwhile, e.g. that a CLOSED layer is not archived, because its staging
+     * directory would disappear.
+     *
+     * @param pathList  the file that lists the paths of the files, relative to the storage root
+     * @param targetDir the directory to extract the files into; it must exist
+     * @param workDir   an existing directory that may be used for temporary files
+     * @param listener  is told which step the extraction has reached
+     * @throws IOException              if a listed file is not in this layer or cannot be extracted; files extracted before may remain
+     * @throws InterruptedException     if the thread is interrupted; files extracted before may remain
+     * @throws IllegalArgumentException if a listed path is absolute or points outside <code>targetDir</code>
+     */
+    void extractFiles(Path pathList, Path targetDir, Path workDir, ExtractionListener listener) throws IOException, InterruptedException;
+
+    /**
      * Writes the content of the given input stream to the file at the given path. Not allowed when the layer is closed. If the file already exists,
      * it is overwritten.
      *

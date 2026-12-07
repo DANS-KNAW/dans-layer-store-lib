@@ -24,6 +24,7 @@ import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
+import javax.persistence.criteria.Subquery;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
@@ -31,6 +32,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -43,6 +45,9 @@ import static nl.knaw.dans.layerstore.Item.Type;
 @Slf4j
 public class LayerDatabaseImpl implements LayerDatabase {
     private static final char LIKE_ESCAPE = '!';
+    // Without a fetch size, the PostgreSQL driver reads the whole result into memory, also when it is streamed
+    private static final String HINT_FETCH_SIZE = "org.hibernate.fetchSize";
+    private static final int FETCH_SIZE = 1000;
 
     private PersistenceProvider<ItemRecord> persistenceProvider;
 
@@ -283,6 +288,64 @@ public class LayerDatabaseImpl implements LayerDatabase {
         cq.select(itemRecordRoot).where(cb.equal(itemRecordRoot.get("layerId"), layerId));
         TypedQuery<ItemRecord> query = persistenceProvider.createQuery(cq);
         return query.getResultList();
+    }
+
+    @Override
+    public Stream<ItemLocation> streamLatestItemLocations(long upToLayerId, String path) {
+        if (path == null) {
+            throw new IllegalArgumentException("path must not be null");
+        }
+        var query = latestItemLocationsQuery(upToLayerId, true, (cb, root) -> path.isEmpty()
+            ? cb.notEqual(root.get("path"), "")
+            : cb.or(
+            cb.equal(root.get("path"), path),
+            cb.like(root.get("path"), escapeLike(path) + "/%", LIKE_ESCAPE)));
+        return persistenceProvider.createQuery(query)
+            .setHint(HINT_FETCH_SIZE, FETCH_SIZE)
+            .getResultStream();
+    }
+
+    @Override
+    public List<ItemLocation> getLatestItemLocationsInDirectory(long upToLayerId, String directoryPath) {
+        if (directoryPath == null) {
+            throw new IllegalArgumentException("directoryPath must not be null");
+        }
+        var prefix = directoryPath.isEmpty() ? "" : escapeLike(directoryPath) + "/";
+        // "_%" (one or more characters) leaves out the directory itself, including the root, whose path is empty
+        var query = latestItemLocationsQuery(upToLayerId, false, (cb, root) -> cb.and(
+            cb.like(root.get("path"), prefix + "_%", LIKE_ESCAPE),
+            cb.notLike(root.get("path"), prefix + "%/%", LIKE_ESCAPE)));
+        return persistenceProvider.createQuery(query).getResultList();
+    }
+
+    /*
+     * Selects the location of every record that matches the path predicate and is in the newest layer, not newer than upToLayerId, that has a record
+     * for its path, ordered by path, or by layer id and then path.
+     */
+    private CriteriaQuery<ItemLocation> latestItemLocationsQuery(long upToLayerId, boolean orderByLayer,
+        BiFunction<CriteriaBuilder, Root<ItemRecord>, Predicate> pathPredicate) {
+        CriteriaBuilder cb = persistenceProvider.getCriteriaBuilder();
+        CriteriaQuery<ItemLocation> cq = cb.createQuery(ItemLocation.class);
+        Root<ItemRecord> root = cq.from(ItemRecord.class);
+
+        Subquery<Long> newestLayer = cq.subquery(Long.class);
+        Root<ItemRecord> other = newestLayer.from(ItemRecord.class);
+        newestLayer.select(cb.max(other.<Long> get("layerId")))
+            .where(cb.and(
+                cb.equal(other.get("path"), root.get("path")),
+                cb.le(other.<Long> get("layerId"), upToLayerId)));
+
+        cq.select(cb.construct(ItemLocation.class, root.get("generatedId"), root.get("layerId"), root.get("path"), root.get("type")))
+            .where(cb.and(
+                pathPredicate.apply(cb, root),
+                cb.equal(root.get("layerId"), newestLayer)));
+        if (orderByLayer) {
+            cq.orderBy(cb.asc(root.get("layerId")), cb.asc(root.get("path")));
+        }
+        else {
+            cq.orderBy(cb.asc(root.get("path")));
+        }
+        return cq;
     }
 
     private String preprocessDirectoryArgument(String directoryPath) throws NoSuchFileException, NotDirectoryException {

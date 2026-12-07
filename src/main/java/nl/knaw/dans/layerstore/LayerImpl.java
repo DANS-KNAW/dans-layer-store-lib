@@ -113,6 +113,23 @@ class LayerImpl implements Layer {
         return Files.newInputStream(stagingDir.getPath().resolve(path));
     }
 
+    /*
+     * Not synchronized: extracting may take hours, and the lock would not protect against other instances for the same layer anyway.
+     */
+    @Override
+    public void extractFiles(Path pathList, Path targetDir, Path workDir, ExtractionListener listener) throws IOException, InterruptedException {
+        if (getState() == LayerState.ARCHIVED) {
+            archive.extractFiles(pathList, targetDir, workDir, listener);
+        }
+        else {
+            listener.extracting();
+            ListedFilesCopier.copy(pathList, targetDir, path -> {
+                validatePath(path);
+                return readFromStaging(path);
+            });
+        }
+    }
+
     @Override
     public synchronized void close() {
         checkState(LayerState.OPEN);
